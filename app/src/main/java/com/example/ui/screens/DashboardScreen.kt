@@ -117,14 +117,29 @@ fun DashboardScreen(
     val characters by viewModel.characters.collectAsState()
     val globalConfig by viewModel.globalConfig.collectAsState()
 
-    val companion = CharacterCatalog.byKey(profile.selectedCharacterId)
-    val companionStage = characters.firstOrNull { it.characterKey == companion.key }?.evolutionStage ?: 1
-    val suggested = viewModel.suggestedSessionForCheckIn(profile.dailyCheckIn)
-    val achievements = computeAchievements(profile, sessions, routines, tasks, characters)
-    val unlockedAchievements = achievements.filter { it.unlocked }
+    val companion = remember(profile.selectedCharacterId) { CharacterCatalog.byKey(profile.selectedCharacterId) }
+    val companionStage = remember(characters, companion.key) {
+        characters.firstOrNull { it.characterKey == companion.key }?.evolutionStage ?: 1
+    }
+    val suggested = remember(profile.dailyCheckIn) {
+        viewModel.suggestedSessionForCheckIn(profile.dailyCheckIn)
+    }
+    val achievements = remember(profile, sessions, routines, tasks, characters) {
+        computeAchievements(profile, sessions, routines, tasks, characters)
+    }
+    val unlockedAchievements = remember(achievements) { achievements.filter { it.unlocked } }
     val todayKey = remember { viewModel.todayDateKey() }
     val todayQuests = remember(tasks, todayKey) { DailyQuestParser.filterTodayQuests(tasks, todayKey) }
     val questBoardSummary = remember(todayQuests) { DailyQuestParser.summarizeBoard(todayQuests) }
+    val orderedTemplates = remember {
+        AnimeTemplateCatalog.templates.sortedByDescending {
+            when {
+                it.id in com.example.data.AnimePosterTemplatesCatalog.ids -> 2
+                it.isHeroineSpotlight -> 1
+                else -> 0
+            }
+        }
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -670,13 +685,6 @@ fun DashboardScreen(
             )
             Spacer(Modifier.height(8.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                val orderedTemplates = AnimeTemplateCatalog.templates.sortedByDescending {
-                    when {
-                        it.id in com.example.data.AnimePosterTemplatesCatalog.ids -> 2
-                        it.isHeroineSpotlight -> 1
-                        else -> 0
-                    }
-                }
                 items(orderedTemplates, key = { it.id }) { tpl ->
                     Card(
                         modifier = Modifier

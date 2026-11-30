@@ -218,42 +218,60 @@ class NexusViewModel(
     init {
         if (appContext != null) {
             viewModelScope.launch {
-                OfflineLifePlanCache.observeSavedPlan(appContext).collect { cached ->
-                    _savedLifePlan.value = cached
+                try {
+                    OfflineLifePlanCache.observeSavedPlan(appContext).collect { cached ->
+                        _savedLifePlan.value = cached
+                    }
+                } catch (e: Throwable) {
+                    if (e is CancellationException) throw e
+                    Log.w(VM_TAG, "Offline life plan cache stream error: ${e.message}")
                 }
             }
         }
         viewModelScope.launch {
-            repository.ensureProfileInitialized(currentUserId, defaultDisplayName)
-            _profileLoaded.value = true
-            syncMyLeaderboardNow()
-            val adminVerified = repository.checkIsAdmin(currentUserId)
-            _isAdmin.value = adminVerified
-            if (adminVerified) {
-                repository.observeAllSupportRequests(currentUserId)
-                    .catch { error ->
-                        if (error is CancellationException) throw error
-                        Log.w(VM_TAG, "Admin support stream error: ${error.message}")
-                    }
-                    .collect { _adminSupportRequests.value = it }
+            try {
+                repository.ensureProfileInitialized(currentUserId, defaultDisplayName)
+                _profileLoaded.value = true
+                syncMyLeaderboardNow()
+                val adminVerified = repository.checkIsAdmin(currentUserId)
+                _isAdmin.value = adminVerified
+                if (adminVerified) {
+                    repository.observeAllSupportRequests(currentUserId)
+                        .catch { error ->
+                            if (error is CancellationException) throw error
+                            Log.w(VM_TAG, "Admin support stream error: ${error.message}")
+                        }
+                        .collect { _adminSupportRequests.value = it }
+                }
+            } catch (e: Throwable) {
+                if (e is CancellationException) throw e
+                Log.w(VM_TAG, "Initial profile bootstrap error: ${e.message}")
+                _profileLoaded.value = true
             }
         }
         // Keep public non-PII leaderboard entry automatically synced with player progress
         viewModelScope.launch {
-            profile
-                .map { Triple(it.displayName, it.avatarKey, it.totalXp to it.completedSessionsCount) }
-                .distinctUntilChanged()
-                .collect { (name, avatar, xpAndSessions) ->
-                    if (_profileLoaded.value) {
-                        repository.syncLeaderboardEntry(
-                            userId = currentUserId,
-                            displayName = name,
-                            avatarKey = avatar,
-                            totalXp = xpAndSessions.first,
-                            completedSessionsCount = xpAndSessions.second
-                        )
+            try {
+                profile
+                    .map { Triple(it.displayName, it.avatarKey, it.totalXp to it.completedSessionsCount) }
+                    .distinctUntilChanged()
+                    .collect { (name, avatar, xpAndSessions) ->
+                        if (_profileLoaded.value) {
+                            runCatching {
+                                repository.syncLeaderboardEntry(
+                                    userId = currentUserId,
+                                    displayName = name,
+                                    avatarKey = avatar,
+                                    totalXp = xpAndSessions.first,
+                                    completedSessionsCount = xpAndSessions.second
+                                )
+                            }
+                        }
                     }
-                }
+            } catch (e: Throwable) {
+                if (e is CancellationException) throw e
+                Log.w(VM_TAG, "Leaderboard sync collector error: ${e.message}")
+            }
         }
     }
 

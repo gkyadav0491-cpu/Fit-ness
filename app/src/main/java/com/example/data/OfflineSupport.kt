@@ -13,6 +13,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.google.firebase.firestore.PersistentCacheSettings
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -46,7 +47,8 @@ object OfflineNetworkMonitor {
             // Note: Do NOT require NET_CAPABILITY_VALIDATED — Android emulators, VPNs, and
             // proxied networks often report VALIDATED=false even while HTTPS/Firebase works.
             caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            if (e is CancellationException) throw e
             Log.w(OFFLINE_TAG, "Connectivity check fallback to true: ${e.message}")
             true
         }
@@ -88,7 +90,8 @@ object OfflineNetworkMonitor {
 
         try {
             cm.registerNetworkCallback(request, callback)
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            if (e is CancellationException) throw e
             Log.w(OFFLINE_TAG, "Could not register NetworkCallback: ${e.message}")
             trySend(isOnlineNow(appContext))
         }
@@ -96,7 +99,7 @@ object OfflineNetworkMonitor {
         awaitClose {
             try {
                 cm.unregisterNetworkCallback(callback)
-            } catch (_: Exception) {
+            } catch (_: Throwable) {
             }
         }
     }.distinctUntilChanged()
@@ -121,7 +124,8 @@ fun configureFirestoreOfflinePersistence(db: FirebaseFirestore) {
     } catch (e: IllegalStateException) {
         // Already configured on this Firestore instance — safe to ignore.
         Log.d(OFFLINE_TAG, "Firestore settings already active: ${e.message}")
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
+        if (e is CancellationException) throw e
         Log.w(OFFLINE_TAG, "Unable to adjust Firestore cache settings: ${e.message}")
     }
 }

@@ -119,6 +119,7 @@ import com.example.ui.theme.NexusHotRed
 import com.example.ui.theme.NexusTheme
 import com.example.viewmodel.NexusViewModel
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -263,20 +264,25 @@ fun AppNavigation() {
         return
     }
 
-    val currentUser by firebaseAuth.authStateFlow()
+    val authStateFlow = remember(firebaseAuth) { firebaseAuth.authStateFlow() }
+    val currentUser by authStateFlow
         .collectAsStateWithLifecycle(initialValue = firebaseAuth.currentUser)
 
     var unauthDestination by remember { mutableStateOf(AppDestination.Home.route) }
 
-    LaunchedEffect(Unit) {
-        if (credentialManager != null && OfflineNetworkMonitor.isOnlineNow(context)) {
-            attemptAutoSignIn(
-                context = context,
-                credentialManager = credentialManager,
-                onAuthSuccess = {},
-                onUnauthenticated = {},
-                scope = scope
-            )
+    LaunchedEffect(firebaseAuth) {
+        // Let the first frame settle before invoking Play Services CredentialManager on cold start.
+        delay(600L)
+        if (firebaseAuth.currentUser == null && credentialManager != null && OfflineNetworkMonitor.isOnlineNow(context)) {
+            runCatching {
+                attemptAutoSignIn(
+                    context = context,
+                    credentialManager = credentialManager,
+                    onAuthSuccess = {},
+                    onUnauthenticated = {},
+                    scope = scope
+                )
+            }
         }
     }
 

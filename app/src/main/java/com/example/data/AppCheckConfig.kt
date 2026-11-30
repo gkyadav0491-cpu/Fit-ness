@@ -28,7 +28,7 @@ fun isFirebaseAvailable(context: Context): Boolean {
         } else {
             FirebaseApp.initializeApp(context) != null
         }
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
         Log.w(TAG, "Firebase is not configured in this build: ${e.message}")
         false
     }
@@ -82,7 +82,7 @@ fun configureAppCheck(context: Context, intent: Intent?) {
                 Log.e(TAG, "recaptcha_site_key string resource not found in package.")
             }
         }
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
         Log.e(TAG, "Failed to initialize Firebase App Check", e)
     }
 }

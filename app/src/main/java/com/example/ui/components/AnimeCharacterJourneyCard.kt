@@ -723,8 +723,8 @@ private fun AnimeHeroEvolutionCanvas(
     reducedMotion: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val transition = rememberInfiniteTransition(label = "anime_hero_loop")
-    val breath by transition.animateFloat(
+    val transition = if (reducedMotion) null else rememberInfiniteTransition(label = "anime_hero_loop")
+    val breathState = transition?.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -733,7 +733,7 @@ private fun AnimeHeroEvolutionCanvas(
         ),
         label = "breath"
     )
-    val orbitDeg by transition.animateFloat(
+    val orbitState = transition?.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
@@ -742,7 +742,7 @@ private fun AnimeHeroEvolutionCanvas(
         ),
         label = "orbit"
     )
-    val energyWave by transition.animateFloat(
+    val waveState = transition?.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -751,10 +751,6 @@ private fun AnimeHeroEvolutionCanvas(
         ),
         label = "energy_wave"
     )
-
-    val activeBreath = if (reducedMotion) 0.5f else breath
-    val activeOrbit = if (reducedMotion) 32f else orbitDeg
-    val activeWave = if (reducedMotion) 0.35f else energyWave
 
     // Character-specific hair & tunic palette
     val hairColor = when (characterKey) {
@@ -780,6 +776,9 @@ private fun AnimeHeroEvolutionCanvas(
         val w = size.width
         val h = size.height
         if (w <= 0f || h <= 0f) return@Canvas
+        val activeBreath = breathState?.value ?: 0.5f
+        val activeOrbit = orbitState?.value ?: 32f
+        val activeWave = waveState?.value ?: 0.35f
         val cx = w * 0.5f
         val groundY = h * 0.80f
         val bobY = (activeBreath - 0.5f) * 6.dp.toPx()

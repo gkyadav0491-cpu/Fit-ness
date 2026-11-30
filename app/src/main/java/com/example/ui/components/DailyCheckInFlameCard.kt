@@ -99,8 +99,8 @@ fun AnimatedStreakFlameCanvas(
     reducedMotion: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val infinite = rememberInfiniteTransition(label = "streak_flame_loop")
-    val flicker by infinite.animateFloat(
+    val infinite = if (reducedMotion) null else rememberInfiniteTransition(label = "streak_flame_loop")
+    val flickerState = infinite?.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -109,7 +109,7 @@ fun AnimatedStreakFlameCanvas(
         ),
         label = "flame_flicker"
     )
-    val sway by infinite.animateFloat(
+    val swayState = infinite?.animateFloat(
         initialValue = -1f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -118,7 +118,7 @@ fun AnimatedStreakFlameCanvas(
         ),
         label = "flame_sway"
     )
-    val emberRise by infinite.animateFloat(
+    val emberState = infinite?.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -139,11 +139,6 @@ fun AnimatedStreakFlameCanvas(
         }
     }
 
-    val liveFlicker = if (reducedMotion) 0.5f else flicker
-    val liveSway = if (reducedMotion) 0f else sway
-    val liveEmber = if (reducedMotion) 0.35f else emberRise
-    val burst = burstProgress.value
-
     val isLit = activeToday || streakDays > 0
     val outerColor = when {
         !isLit -> Color(0xFF47434A)
@@ -162,6 +157,11 @@ fun AnimatedStreakFlameCanvas(
         flameTier == StreakFlameTier.CELESTIAL -> Color(0xFFFFF8E1)
         else -> NexusGold
     }
+    val outerPath = remember { Path() }
+    val leftTongue = remember { Path() }
+    val rightTongue = remember { Path() }
+    val midPath = remember { Path() }
+    val corePath = remember { Path() }
 
     Canvas(
         modifier = modifier
@@ -173,6 +173,10 @@ fun AnimatedStreakFlameCanvas(
         val w = size.width
         val h = size.height
         if (w <= 0f || h <= 0f) return@Canvas
+        val liveFlicker = flickerState?.value ?: 0.5f
+        val liveSway = swayState?.value ?: 0f
+        val liveEmber = emberState?.value ?: 0.35f
+        val burst = burstProgress.value
         val cx = w * 0.5f
         val baseY = h * 0.88f
 
@@ -225,7 +229,8 @@ fun AnimatedStreakFlameCanvas(
         val tipSwayX = liveSway * w * 0.07f
 
         // 2. Outer Flame Tongue
-        val outerPath = Path().apply {
+        outerPath.reset()
+        outerPath.apply {
             moveTo(cx, baseY)
             cubicTo(
                 cx - flameHalfW * 1.15f, baseY - flameHeight * 0.18f,
@@ -250,7 +255,8 @@ fun AnimatedStreakFlameCanvas(
 
         // Side flickering tongues for Blazing / Inferno / Celestial streaks
         if (isLit && flameTier.intensityLevel >= 2) {
-            val leftTongue = Path().apply {
+            leftTongue.reset()
+            leftTongue.apply {
                 moveTo(cx - flameHalfW * 0.35f, baseY - flameHeight * 0.12f)
                 quadraticTo(
                     cx - flameHalfW * 1.18f, baseY - flameHeight * 0.48f,
@@ -262,7 +268,8 @@ fun AnimatedStreakFlameCanvas(
                 )
                 close()
             }
-            val rightTongue = Path().apply {
+            rightTongue.reset()
+            rightTongue.apply {
                 moveTo(cx + flameHalfW * 0.35f, baseY - flameHeight * 0.12f)
                 quadraticTo(
                     cx + flameHalfW * 1.15f, baseY - flameHeight * 0.45f,
@@ -281,7 +288,8 @@ fun AnimatedStreakFlameCanvas(
         // 3. Middle Radiant Flame Tongue
         val midH = flameHeight * 0.72f
         val midHalfW = flameHalfW * 0.65f
-        val midPath = Path().apply {
+        midPath.reset()
+        midPath.apply {
             moveTo(cx, baseY - h * 0.02f)
             cubicTo(
                 cx - midHalfW * 1.05f, baseY - midH * 0.22f,
@@ -307,7 +315,8 @@ fun AnimatedStreakFlameCanvas(
         // 4. Incandescent Inner Core
         val coreH = flameHeight * 0.42f
         val coreHalfW = flameHalfW * 0.34f
-        val corePath = Path().apply {
+        corePath.reset()
+        corePath.apply {
             moveTo(cx, baseY - h * 0.03f)
             cubicTo(
                 cx - coreHalfW, baseY - coreH * 0.25f,

@@ -18,10 +18,12 @@ class MainActivity : ComponentActivity() {
         configureAppCheck(this, intent)
 
         // STEP 2: Transparent edge-to-edge system bars (icon contrast synced in NexusFitnessTheme)
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
-        )
+        runCatching {
+            enableEdgeToEdge(
+                statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
+                navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
+            )
+        }
         setContent {
             AppNavigation()
         }
