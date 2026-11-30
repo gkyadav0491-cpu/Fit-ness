@@ -153,7 +153,25 @@ jobs:
           GRADLE_OPTS: "-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
         run: |
           set -euo pipefail
-          gradle :app:assembleDebug --stacktrace --no-daemon
+          BUILD_LOG="${RUNNER_TEMP}/gradle-assemble-debug.log"
+          set +e
+          gradle :app:assembleDebug --stacktrace --no-daemon 2>&1 | tee "$BUILD_LOG"
+          BUILD_EXIT="${PIPESTATUS[0]}"
+          set -e
+
+          if [[ "$BUILD_EXIT" -ne 0 ]]; then
+            echo ""
+            echo "================ ROOT CAUSE SUMMARY ================"
+            grep -nE 'FAILURE:|What went wrong:|Execution failed|Caused by:|e: |ERROR:' "$BUILD_LOG" | head -n 45 || tail -n 60 "$BUILD_LOG"
+            echo "===================================================="
+            {
+              echo "## Debug APK Build Failed"
+              echo '```text'
+              grep -nE 'FAILURE:|What went wrong:|Execution failed|Caused by:|e: |ERROR:' "$BUILD_LOG" | head -n 45 || tail -n 60 "$BUILD_LOG"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit "$BUILD_EXIT"
+          fi
 
       - name: Verify debug APK
         id: verify_apk
