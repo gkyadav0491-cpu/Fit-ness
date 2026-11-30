@@ -1,0 +1,488 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Role-based admin check backed by trusted database doc or verified bootstrap email
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        ('email' in request.auth.token &&
+         'email_verified' in request.auth.token &&
+         request.auth.token.email == 'gkyadav0491@gmail.com' &&
+         request.auth.token.email_verified == true)
+      );
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 50 &&
+             data.avatarKey is string && data.avatarKey.size() >= 1 && data.avatarKey.size() <= 40 &&
+             data.language in ['en', 'hi'] &&
+             data.experienceLevel in ['beginner', 'steady', 'experienced'] &&
+             data.preferredModes is list && data.preferredModes.size() <= 4 &&
+             (data.preferredModes.size() == 0 || data.preferredModes[0] is string) &&
+             data.preferredDurationMin is int && data.preferredDurationMin >= 5 && data.preferredDurationMin <= 90 &&
+             data.selectedCharacterId is string && data.selectedCharacterId.size() >= 1 && data.selectedCharacterId.size() <= 40 &&
+             data.totalXp is int && data.totalXp >= 0 && data.totalXp <= 10000000 &&
+             data.completedSessionsCount is int && data.completedSessionsCount >= 0 && data.completedSessionsCount <= 100000 &&
+             (!('dailyCheckIn' in data) || (data.dailyCheckIn is string && data.dailyCheckIn in ['', 'steady', 'low_energy', 'gentle', 'rest'])) &&
+             (!('lastCheckInDateKey' in data) || (data.lastCheckInDateKey is string && data.lastCheckInDateKey.size() <= 20)) &&
+             (!('checkInDates' in data) || (data.checkInDates is list && data.checkInDates.size() <= 120 && (data.checkInDates.size() == 0 || data.checkInDates[0] is string))) &&
+             data.onboardingDone is bool &&
+             data.darkMode is bool &&
+             data.reducedMotion is bool &&
+             data.remindersEnabled is bool &&
+             (!('avoidMovements' in data) || (data.avoidMovements is string && data.avoidMovements.size() <= 200)) &&
+             (!('heightCm' in data) || (data.heightCm is number && data.heightCm >= 0 && data.heightCm <= 250)) &&
+             (!('targetWeightKg' in data) || (data.targetWeightKg is number && data.targetWeightKg >= 0 && data.targetWeightKg <= 350)) &&
+             (!('fitnessGoal' in data) || (data.fitnessGoal is string && data.fitnessGoal in ['', 'build_strength', 'improve_endurance', 'flexibility_mobility', 'steady_weight', 'lean_tone', 'daily_consistency'])) &&
+             (!('goalSummary' in data) || (data.goalSummary is string && data.goalSummary.size() <= 160)) &&
+             (!('weeklySessionsGoal' in data) || (data.weeklySessionsGoal is int && data.weeklySessionsGoal >= 1 && data.weeklySessionsGoal <= 14)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBodyMetric(data) {
+      return data.weightKg is number && data.weightKg >= 25 && data.weightKg <= 350 &&
+             data.heightCm is number && data.heightCm >= 80 && data.heightCm <= 250 &&
+             data.bmi is number && data.bmi >= 10 && data.bmi <= 80 &&
+             data.dateKey is string && data.dateKey.size() >= 1 && data.dateKey.size() <= 20 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 140)) &&
+             data.recordedAt is timestamp && data.recordedAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSession(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.category in ['yoga', 'fitness', 'endurance', 'recovery'] &&
+             data.durationMin is int && data.durationMin >= 1 && data.durationMin <= 180 &&
+             data.xpAwarded is int && data.xpAwarded >= 0 && data.xpAwarded <= 1000 &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+             data.completedAt is timestamp && data.completedAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRoutine(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.description is string && data.description.size() <= 400 &&
+             data.sessionItems is list && data.sessionItems.size() <= 20 &&
+             (data.sessionItems.size() == 0 || data.sessionItems[0] is map) &&
+             data.preferredDays is list && data.preferredDays.size() <= 7 &&
+             (data.preferredDays.size() == 0 || data.preferredDays[0] is string) &&
+             data.aiGenerated is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWeeklyPlan(data) {
+      return data.dayOfWeek in ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.category in ['yoga', 'fitness', 'endurance', 'recovery', 'rest'] &&
+             data.durationMin is int && data.durationMin >= 0 && data.durationMin <= 180 &&
+             data.restDay is bool &&
+             data.completed is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidDailyTask(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.description is string && data.description.size() <= 300 &&
+             data.category in ['yoga', 'fitness', 'endurance', 'recovery', 'wellness'] &&
+             data.estimatedMin is int && data.estimatedMin >= 1 && data.estimatedMin <= 120 &&
+             data.status in ['pending', 'completed', 'skipped'] &&
+             data.xpReward is int && data.xpReward >= 0 && data.xpReward <= 500 &&
+             data.dateKey is string && data.dateKey.size() >= 1 && data.dateKey.size() <= 20 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCharacterProgress(data) {
+      return data.characterKey is string && data.characterKey.size() >= 1 && data.characterKey.size() <= 40 &&
+             data.unlocked is bool &&
+             data.evolutionStage is int && data.evolutionStage >= 1 && data.evolutionStage <= 5 &&
+             data.selected is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidProgressRecord(data) {
+      return data.activityType is string && data.activityType.size() >= 1 && data.activityType.size() <= 40 &&
+             data.label is string && data.label.size() >= 1 && data.label.size() <= 120 &&
+             data.xpDelta is int && data.xpDelta >= 0 && data.xpDelta <= 1000 &&
+             data.rankSnapshot is string && data.rankSnapshot.size() >= 1 && data.rankSnapshot.size() <= 30 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidSupportRequest(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 120 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 1000 &&
+             data.category in ['support', 'report', 'feedback'] &&
+             data.status in ['open', 'resolved'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAppConfig(data) {
+      return data.aiCoachEnabled is bool &&
+             data.characterViewer3dEnabled is bool &&
+             data.featuredBannerNote is string && data.featuredBannerNote.size() <= 200 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidLeaderboardEntry(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 50 &&
+             data.avatarKey is string && data.avatarKey.size() >= 1 && data.avatarKey.size() <= 40 &&
+             data.rankName is string && data.rankName.size() >= 1 && data.rankName.size() <= 30 &&
+             data.totalXp is int && data.totalXp >= 0 && data.totalXp <= 10000000 &&
+             data.completedSessionsCount is int && data.completedSessionsCount >= 0 && data.completedSessionsCount <= 100000 &&
+             data.kudosCount is int && data.kudosCount >= 0 && data.kudosCount <= 1000000 &&
+             data.publicEntry is bool &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCommunityMessage(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 50 &&
+             data.avatarKey is string && data.avatarKey.size() >= 1 && data.avatarKey.size() <= 40 &&
+             data.rankName is string && data.rankName.size() >= 1 && data.rankName.size() <= 30 &&
+             data.channel in ['general', 'workouts', 'habits', 'partners'] &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 500 &&
+             data.cheersCount is int && data.cheersCount >= 0 && data.cheersCount <= 100000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- ADMINS (server/console managed only) ---
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    // --- USER PROFILE & PRIVATE SUBCOLLECTIONS ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'avatarKey', 'language', 'experienceLevel',
+                         'preferredModes', 'preferredDurationMin', 'selectedCharacterId',
+                         'totalXp', 'completedSessionsCount', 'onboardingDone',
+                         'darkMode', 'reducedMotion', 'remindersEnabled', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'avatarKey', 'language', 'experienceLevel',
+                         'preferredModes', 'preferredDurationMin', 'selectedCharacterId',
+                         'totalXp', 'completedSessionsCount', 'dailyCheckIn', 'lastCheckInDateKey',
+                         'checkInDates', 'onboardingDone',
+                         'darkMode', 'reducedMotion', 'remindersEnabled', 'avoidMovements',
+                         'heightCm', 'targetWeightKg', 'fitnessGoal', 'goalSummary', 'weeklySessionsGoal',
+                         'createdAt', 'updatedAt'
+                       ]);
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() || (
+                           isOwner(userId) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'displayName', 'avatarKey', 'language', 'experienceLevel',
+                             'preferredModes', 'preferredDurationMin', 'selectedCharacterId',
+                             'totalXp', 'completedSessionsCount', 'dailyCheckIn', 'lastCheckInDateKey',
+                             'checkInDates', 'onboardingDone',
+                             'darkMode', 'reducedMotion', 'remindersEnabled', 'avoidMovements',
+                             'heightCm', 'targetWeightKg', 'fitnessGoal', 'goalSummary', 'weeklySessionsGoal',
+                             'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      // Completed sessions
+      match /sessions/{sessionId} {
+        allow get: if isOwner(userId) && isValidId(sessionId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(sessionId) &&
+                         isValidSession(incoming()) &&
+                         incoming().keys().hasAll(['title', 'category', 'durationMin', 'xpAwarded', 'completedAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['title', 'category', 'durationMin', 'xpAwarded', 'notes', 'completedAt', 'updatedAt']);
+        allow update: if isSignedIn() &&
+                         isValidId(sessionId) &&
+                         isValidSession(incoming()) &&
+                         incoming().completedAt == existing().completedAt && (
+                           isAdmin() || (
+                             isOwner(userId) &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'durationMin', 'notes', 'updatedAt'])
+                           )
+                         );
+        allow delete: if isOwner(userId) && isValidId(sessionId);
+      }
+
+      // Custom routines
+      match /routines/{routineId} {
+        allow get: if isOwner(userId) && isValidId(routineId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(routineId) &&
+                         isValidRoutine(incoming()) &&
+                         incoming().keys().hasAll(['title', 'description', 'sessionItems', 'preferredDays', 'aiGenerated', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['title', 'description', 'sessionItems', 'preferredDays', 'aiGenerated', 'createdAt', 'updatedAt']);
+        allow update: if isSignedIn() &&
+                         isValidId(routineId) &&
+                         isValidRoutine(incoming()) &&
+                         incoming().createdAt == existing().createdAt && (
+                           isAdmin() || (
+                             isOwner(userId) &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'sessionItems', 'preferredDays', 'updatedAt'])
+                           )
+                         );
+        allow delete: if isOwner(userId) && isValidId(routineId);
+      }
+
+      // Weekly planner
+      match /planner/{planId} {
+        allow get: if isOwner(userId) && isValidId(planId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(planId) &&
+                         isValidWeeklyPlan(incoming()) &&
+                         incoming().keys().hasAll(['dayOfWeek', 'title', 'category', 'durationMin', 'restDay', 'completed', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['dayOfWeek', 'title', 'category', 'durationMin', 'restDay', 'completed', 'createdAt', 'updatedAt']);
+        allow update: if isSignedIn() &&
+                         isValidId(planId) &&
+                         isValidWeeklyPlan(incoming()) &&
+                         incoming().createdAt == existing().createdAt && (
+                           isAdmin() || (
+                             isOwner(userId) &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['dayOfWeek', 'title', 'category', 'durationMin', 'restDay', 'completed', 'updatedAt'])
+                           )
+                         );
+        allow delete: if isOwner(userId) && isValidId(planId);
+      }
+
+      // Daily tasks (with terminal completion lock)
+      match /tasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(taskId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(taskId) &&
+                         isValidDailyTask(incoming()) &&
+                         incoming().keys().hasAll(['title', 'description', 'category', 'estimatedMin', 'status', 'xpReward', 'dateKey', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['title', 'description', 'category', 'estimatedMin', 'status', 'xpReward', 'dateKey', 'createdAt', 'updatedAt']);
+        allow update: if isSignedIn() &&
+                         isValidId(taskId) &&
+                         isValidDailyTask(incoming()) &&
+                         incoming().createdAt == existing().createdAt && (
+                           isAdmin() || (
+                             isOwner(userId) &&
+                             existing().status != 'completed' &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+                           )
+                         );
+        allow delete: if isOwner(userId) && isValidId(taskId);
+      }
+
+      // Anime RPG character unlock & evolution
+      match /characters/{characterId} {
+        allow get: if isOwner(userId) && isValidId(characterId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(characterId) &&
+                         isValidCharacterProgress(incoming()) &&
+                         incoming().keys().hasAll(['characterKey', 'unlocked', 'evolutionStage', 'selected', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['characterKey', 'unlocked', 'evolutionStage', 'selected', 'createdAt', 'updatedAt']);
+        allow update: if isSignedIn() &&
+                         isValidId(characterId) &&
+                         isValidCharacterProgress(incoming()) &&
+                         incoming().characterKey == existing().characterKey &&
+                         incoming().createdAt == existing().createdAt && (
+                           isAdmin() || (
+                             isOwner(userId) &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['unlocked', 'evolutionStage', 'selected', 'updatedAt'])
+                           )
+                         );
+        allow delete: if isOwner(userId) && isValidId(characterId);
+      }
+
+      // Progress XP ledger (append/delete by owner)
+      match /progress/{recordId} {
+        allow get: if isOwner(userId) && isValidId(recordId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(recordId) &&
+                         isValidProgressRecord(incoming()) &&
+                         incoming().keys().hasAll(['activityType', 'label', 'xpDelta', 'rankSnapshot', 'createdAt']) &&
+                         incoming().keys().hasOnly(['activityType', 'label', 'xpDelta', 'rankSnapshot', 'createdAt']);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(recordId);
+      }
+
+      // Private weight & BMI metrics history
+      match /body_metrics/{entryId} {
+        allow get: if isOwner(userId) && isValidId(entryId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(entryId) &&
+                         isValidBodyMetric(incoming()) &&
+                         incoming().keys().hasAll(['weightKg', 'heightCm', 'bmi', 'dateKey', 'recordedAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['weightKg', 'heightCm', 'bmi', 'dateKey', 'note', 'recordedAt', 'updatedAt']);
+        allow update: if isSignedIn() &&
+                         isValidId(entryId) &&
+                         isValidBodyMetric(incoming()) &&
+                         incoming().recordedAt == existing().recordedAt && (
+                           isAdmin() || (
+                             isOwner(userId) &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['weightKg', 'heightCm', 'bmi', 'dateKey', 'note', 'updatedAt'])
+                           )
+                         );
+        allow delete: if isOwner(userId) && isValidId(entryId);
+      }
+    }
+
+    // --- SUPPORT REQUESTS & REPORTS (owner + verified admin) ---
+    match /support_requests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
+      allow create: if isSignedIn() &&
+                       isValidId(requestId) &&
+                       isValidSupportRequest(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'open' &&
+                       incoming().keys().hasAll(['userId', 'subject', 'message', 'category', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'subject', 'message', 'category', 'status', 'createdAt', 'updatedAt']);
+      allow update: if isSignedIn() &&
+                       isValidId(requestId) &&
+                       isValidSupportRequest(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() || (
+                           existing().userId == request.auth.uid &&
+                           existing().status != 'resolved' &&
+                           incoming().status == existing().status &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['subject', 'message', 'updatedAt'])
+                         )
+                       );
+      allow delete: if isSignedIn() && isValidId(requestId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // --- ADMIN APP CONFIG ---
+    match /app_config/{configId} {
+      allow get: if isSignedIn() && isValidId(configId) && (configId == 'global' || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+                       isValidId(configId) &&
+                       isValidAppConfig(incoming()) &&
+                       incoming().keys().hasAll(['aiCoachEnabled', 'characterViewer3dEnabled', 'featuredBannerNote', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['aiCoachEnabled', 'characterViewer3dEnabled', 'featuredBannerNote', 'updatedAt']);
+      allow update: if isAdmin() &&
+                       isValidId(configId) &&
+                       isValidAppConfig(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['aiCoachEnabled', 'characterViewer3dEnabled', 'featuredBannerNote', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(configId);
+    }
+
+    // --- GLOBAL PLAYER LEADERBOARD (public non-PII stats + peer +1 kudos) ---
+    match /leaderboard/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (existing().publicEntry == true || isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && existing().publicEntry == true;
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidLeaderboardEntry(incoming(), userId) &&
+                       incoming().kudosCount == 0 &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'avatarKey', 'rankName',
+                         'totalXp', 'completedSessionsCount', 'kudosCount', 'publicEntry', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'avatarKey', 'rankName',
+                         'totalXp', 'completedSessionsCount', 'kudosCount', 'publicEntry', 'updatedAt'
+                       ]);
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidLeaderboardEntry(incoming(), userId) &&
+                       incoming().userId == existing().userId && (
+                         isAdmin() || (
+                           isOwner(userId) &&
+                           incoming().kudosCount == existing().kudosCount &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'displayName', 'avatarKey', 'rankName',
+                             'totalXp', 'completedSessionsCount', 'publicEntry', 'updatedAt'
+                           ])
+                         ) || (
+                           request.auth.uid != userId &&
+                           existing().publicEntry == true &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['kudosCount', 'updatedAt']) &&
+                           incoming().kudosCount == existing().kudosCount + 1
+                         )
+                       );
+      allow delete: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    // --- COMMUNITY PLAYER CHAT ROOMS ---
+    match /community_messages/{messageId} {
+      allow get: if isSignedIn() && isValidId(messageId);
+      allow list: if isSignedIn() && existing().channel in ['general', 'workouts', 'habits', 'partners'];
+      allow create: if isSignedIn() &&
+                       isValidId(messageId) &&
+                       isValidCommunityMessage(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().cheersCount == 0 &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'avatarKey', 'rankName',
+                         'channel', 'text', 'cheersCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'avatarKey', 'rankName',
+                         'channel', 'text', 'cheersCount', 'createdAt', 'updatedAt'
+                       ]);
+      allow update: if isSignedIn() &&
+                       isValidId(messageId) &&
+                       isValidCommunityMessage(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().channel == existing().channel &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() || (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['cheersCount', 'updatedAt']) &&
+                           incoming().cheersCount == existing().cheersCount + 1
+                         )
+                       );
+      allow delete: if isSignedIn() && isValidId(messageId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+  }
+}

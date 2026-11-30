@@ -1,0 +1,253 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user fitness profile, preferences, rank progress, and settings.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching document ID" },
+        "displayName": { "type": "string", "description": "User chosen display name or alias" },
+        "avatarKey": { "type": "string", "description": "Selected avatar identifier" },
+        "language": { "type": "string", "enum": ["en", "hi"] },
+        "experienceLevel": { "type": "string", "enum": ["beginner", "steady", "experienced"] },
+        "preferredModes": { "type": "array", "description": "Preferred training categories" },
+        "preferredDurationMin": { "type": "integer", "description": "Preferred session length in minutes" },
+        "selectedCharacterId": { "type": "string", "description": "Active anime RPG companion ID" },
+        "totalXp": { "type": "integer", "description": "Accumulated fictional RPG experience points" },
+        "completedSessionsCount": { "type": "integer", "description": "Total completed sessions count" },
+        "dailyCheckIn": { "type": "string", "enum": ["", "steady", "low_energy", "gentle", "rest"] },
+        "lastCheckInDateKey": { "type": "string", "description": "Latest daily check-in calendar date key (yyyy-MM-dd)" },
+        "checkInDates": { "type": "array", "description": "Bounded list of distinct daily check-in date keys (max 120) for streak flame tracking" },
+        "onboardingDone": { "type": "boolean" },
+        "darkMode": { "type": "boolean" },
+        "reducedMotion": { "type": "boolean" },
+        "remindersEnabled": { "type": "boolean" },
+        "avoidMovements": { "type": "string", "description": "Optional movements or limitations the user prefers to avoid" },
+        "heightCm": { "type": "number", "description": "Optional user height in centimeters for BMI calculation" },
+        "targetWeightKg": { "type": "number", "description": "Optional target weight goal in kilograms" },
+        "fitnessGoal": { "type": "string", "enum": ["", "build_strength", "improve_endurance", "flexibility_mobility", "steady_weight", "lean_tone", "daily_consistency"] },
+        "goalSummary": { "type": "string", "description": "Optional personal fitness goal milestone note" },
+        "weeklySessionsGoal": { "type": "integer", "description": "Target workout sessions per week (1-14)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "displayName", "avatarKey", "language", "experienceLevel", "preferredModes", "preferredDurationMin", "selectedCharacterId", "totalXp", "completedSessionsCount", "onboardingDone", "darkMode", "reducedMotion", "remindersEnabled", "createdAt", "updatedAt"]
+    },
+    "CompletedSession": {
+      "title": "CompletedSession",
+      "description": "Completed workout, yoga, endurance, or recovery session record.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "category": { "type": "string", "enum": ["yoga", "fitness", "endurance", "recovery"] },
+        "durationMin": { "type": "integer" },
+        "xpAwarded": { "type": "integer" },
+        "notes": { "type": "string" },
+        "completedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["title", "category", "durationMin", "xpAwarded", "completedAt", "updatedAt"]
+    },
+    "CustomRoutine": {
+      "title": "CustomRoutine",
+      "description": "User-authored or AI-drafted custom weekly routine.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "sessionItems": { "type": "array", "description": "Ordered list of routine step maps" },
+        "preferredDays": { "type": "array", "description": "Preferred days of week" },
+        "aiGenerated": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["title", "description", "sessionItems", "preferredDays", "aiGenerated", "createdAt", "updatedAt"]
+    },
+    "WeeklyPlanItem": {
+      "title": "WeeklyPlanItem",
+      "description": "Planned session or rest day on Monday through Sunday calendar.",
+      "type": "object",
+      "properties": {
+        "dayOfWeek": { "type": "string", "enum": ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"] },
+        "title": { "type": "string" },
+        "category": { "type": "string", "enum": ["yoga", "fitness", "endurance", "recovery", "rest"] },
+        "durationMin": { "type": "integer" },
+        "restDay": { "type": "boolean" },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["dayOfWeek", "title", "category", "durationMin", "restDay", "completed", "createdAt", "updatedAt"]
+    },
+    "DailyTask": {
+      "title": "DailyTask",
+      "description": "Optional wellness or movement task with XP reward.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string", "enum": ["yoga", "fitness", "endurance", "recovery", "wellness"] },
+        "estimatedMin": { "type": "integer" },
+        "status": { "type": "string", "enum": ["pending", "completed", "skipped"] },
+        "xpReward": { "type": "integer" },
+        "dateKey": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["title", "description", "category", "estimatedMin", "status", "xpReward", "dateKey", "createdAt", "updatedAt"]
+    },
+    "CharacterProgress": {
+      "title": "CharacterProgress",
+      "description": "Unlock and cosmetic evolution stage for an original anime RPG companion.",
+      "type": "object",
+      "properties": {
+        "characterKey": { "type": "string" },
+        "unlocked": { "type": "boolean" },
+        "evolutionStage": { "type": "integer" },
+        "selected": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["characterKey", "unlocked", "evolutionStage", "selected", "createdAt", "updatedAt"]
+    },
+    "ProgressRecord": {
+      "title": "ProgressRecord",
+      "description": "Fictional XP ledger and rank milestone record.",
+      "type": "object",
+      "properties": {
+        "activityType": { "type": "string" },
+        "label": { "type": "string" },
+        "xpDelta": { "type": "integer" },
+        "rankSnapshot": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["activityType", "label", "xpDelta", "rankSnapshot", "createdAt"]
+    },
+    "SupportRequest": {
+      "title": "SupportRequest",
+      "description": "User support ticket or reported content review item.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "subject": { "type": "string" },
+        "message": { "type": "string" },
+        "category": { "type": "string", "enum": ["support", "report", "feedback"] },
+        "status": { "type": "string", "enum": ["open", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "subject", "message", "category", "status", "createdAt", "updatedAt"]
+    },
+    "AppConfig": {
+      "title": "AppConfig",
+      "description": "Admin-managed feature flags and global configuration.",
+      "type": "object",
+      "properties": {
+        "aiCoachEnabled": { "type": "boolean" },
+        "characterViewer3dEnabled": { "type": "boolean" },
+        "featuredBannerNote": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["aiCoachEnabled", "characterViewer3dEnabled", "featuredBannerNote", "updatedAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public non-PII RPG scoreboard entry synced from player progress.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "avatarKey": { "type": "string" },
+        "rankName": { "type": "string" },
+        "totalXp": { "type": "integer" },
+        "completedSessionsCount": { "type": "integer" },
+        "kudosCount": { "type": "integer" },
+        "publicEntry": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "displayName", "avatarKey", "rankName", "totalXp", "completedSessionsCount", "kudosCount", "publicEntry", "updatedAt"]
+    },
+    "CommunityMessage": {
+      "title": "CommunityMessage",
+      "description": "Real-time player-to-player community chat message grouped by channel.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "avatarKey": { "type": "string" },
+        "rankName": { "type": "string" },
+        "channel": { "type": "string", "enum": ["general", "workouts", "habits", "partners"] },
+        "text": { "type": "string" },
+        "cheersCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "displayName", "avatarKey", "rankName", "channel", "text", "cheersCount", "createdAt", "updatedAt"]
+    },
+    "BodyMetricEntry": {
+      "title": "BodyMetricEntry",
+      "description": "Private weight and computed BMI log entry for trend visualization.",
+      "type": "object",
+      "properties": {
+        "weightKg": { "type": "number", "description": "Recorded weight in kilograms (25-350)" },
+        "heightCm": { "type": "number", "description": "Height in centimeters used for BMI calculation (80-250)" },
+        "bmi": { "type": "number", "description": "Computed Body Mass Index (10-80)" },
+        "dateKey": { "type": "string", "description": "ISO date key yyyy-MM-dd" },
+        "note": { "type": "string", "description": "Optional personal context note" },
+        "recordedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["weightKg", "heightCm", "bmi", "dateKey", "recordedAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated user profile, preferences, XP, and settings."
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/CompletedSession" },
+      "description": "User's completed training and recovery session logs."
+    },
+    "/users/{userId}/routines/{routineId}": {
+      "schema": { "$ref": "#/entities/CustomRoutine" },
+      "description": "User's saved custom and AI-drafted routines."
+    },
+    "/users/{userId}/planner/{planId}": {
+      "schema": { "$ref": "#/entities/WeeklyPlanItem" },
+      "description": "User's Monday-Sunday weekly planner items and rest days."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/DailyTask" },
+      "description": "User's optional daily tasks and completion state."
+    },
+    "/users/{userId}/characters/{characterId}": {
+      "schema": { "$ref": "#/entities/CharacterProgress" },
+      "description": "User's anime RPG character unlocks and cosmetic evolution stages."
+    },
+    "/users/{userId}/progress/{recordId}": {
+      "schema": { "$ref": "#/entities/ProgressRecord" },
+      "description": "User's XP gain history and rank milestones."
+    },
+    "/users/{userId}/body_metrics/{entryId}": {
+      "schema": { "$ref": "#/entities/BodyMetricEntry" },
+      "description": "Private user weight and BMI tracking logs."
+    },
+    "/support_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/SupportRequest" },
+      "description": "Support inquiries and content reports reviewed by verified admins."
+    },
+    "/app_config/{configId}": {
+      "schema": { "$ref": "#/entities/AppConfig" },
+      "description": "Admin-controlled feature flags and catalog status."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public multi-player XP leaderboard entries with peer kudos."
+    },
+    "/community_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/CommunityMessage" },
+      "description": "Real-time player-to-player chat rooms across fitness and habit channels."
+    }
+  }
+}

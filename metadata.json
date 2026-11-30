@@ -1,0 +1,6 @@
+{
+  "name": "Nexus Fitness AI",
+  "description": "AI-powered fitness, yoga, recovery, and anime-inspired wellness RPG with Gemini coaching, custom routines, weekly planning, character evolution, and cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

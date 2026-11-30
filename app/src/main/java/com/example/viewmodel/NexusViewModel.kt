@@ -1,0 +1,1135 @@
+package com.example.viewmodel
+
+import android.content.Context
+import android.util.Log
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.data.AiLifeUpgradePlan
+import com.example.data.AiRoutineDraft
+import com.example.data.AiWorkoutRecommendation
+import com.example.data.AnimeWorkoutTemplate
+import com.example.data.AppConfig
+import com.example.data.BodyMetricEntry
+import com.example.data.BodyMetricsEngine
+import com.example.data.OfflineLifePlanCache
+import com.example.data.CharacterCatalog
+import com.example.data.CharacterProgress
+import com.example.data.ChatTurn
+import com.example.data.CommunityMessage
+import com.example.data.CompletedSession
+import com.example.data.CustomRoutine
+import com.example.data.DailyQuestParser
+import com.example.data.DailyTask
+import com.example.data.LeaderboardEntry
+import com.example.data.NexusAiService
+import com.example.data.NexusRepository
+import com.example.data.ProgressRecord
+import com.example.data.RankSystem
+import com.example.data.RoutineStep
+import com.example.data.SupportRequest
+import com.example.data.TrainingCatalog
+import com.example.data.TrainingSessionTemplate
+import com.example.data.UserProfile
+import com.example.data.WeeklyPlanItem
+import com.example.data.WorkoutAnalyticsEngine
+import com.example.ui.components.WorkoutCelebrationEvent
+import com.google.firebase.firestore.FirebaseFirestoreException
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+private const val VM_TAG = "NexusViewModel"
+
+sealed interface AiUiState<out T> {
+    data object Idle : AiUiState<Nothing>
+    data object Loading : AiUiState<Nothing>
+    data class Success<T>(val data: T) : AiUiState<T>
+    data class Error(val message: String) : AiUiState<Nothing>
+}
+
+class NexusViewModel(
+    private val repository: NexusRepository,
+    private val aiService: NexusAiService,
+    val currentUserId: String,
+    defaultDisplayName: String,
+    private val appContext: Context? = null
+) : ViewModel() {
+
+    private fun syncNote(): String =
+        if (!repository.isCurrentlyOnline) " (saved offline — will auto-sync)" else ""
+
+    private val _statusBanner = MutableStateFlow<String?>(null)
+    val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
+
+    private val _levelUpRank = MutableStateFlow<String?>(null)
+    val levelUpRank: StateFlow<String?> = _levelUpRank.asStateFlow()
+
+    private val _workoutCelebration = MutableStateFlow<WorkoutCelebrationEvent?>(null)
+    val workoutCelebration: StateFlow<WorkoutCelebrationEvent?> = _workoutCelebration.asStateFlow()
+
+    private val _isAdmin = MutableStateFlow(false)
+    val isAdmin: StateFlow<Boolean> = _isAdmin.asStateFlow()
+
+    /**
+     * Converts any internal exception into a clean, human-readable message without exposing
+     * internal error codes, SDK names, or raw stack/exception text to the UI.
+     */
+    private fun safeUserError(fallback: String, error: Throwable?): String {
+        if (error != null) {
+            Log.w(VM_TAG, "$fallback (internal: ${error.javaClass.simpleName}: ${error.message})", error)
+        }
+        val raw = error?.message?.trim().orEmpty()
+        val looksInternal = raw.isBlank() ||
+            raw.contains("Exception", ignoreCase = true) ||
+            raw.contains("PERMISSION_DENIED", ignoreCase = true) ||
+            raw.contains("UNAVAILABLE", ignoreCase = true) ||
+            raw.contains("INVALID_ARGUMENT", ignoreCase = true) ||
+            raw.contains("FAILED_PRECONDITION", ignoreCase = true) ||
+            raw.contains("Firestore", ignoreCase = true) ||
+            raw.contains("Firebase", ignoreCase = true) ||
+            raw.contains("App Check", ignoreCase = true) ||
+            raw.contains("http", ignoreCase = true) ||
+            raw.contains("403") ||
+            raw.contains("404") ||
+            raw.contains("500") ||
+            raw.contains("com.google", ignoreCase = true) ||
+            raw.contains("org.json", ignoreCase = true) ||
+            raw.contains("java.", ignoreCase = true)
+        return if (looksInternal) fallback else raw
+    }
+
+    // Safe two-tier Flow wrapper preventing fatal CancellationException or Firestore errors in Compose
+    private fun <T> Flow<T>.safeStateIn(initialValue: T, label: String): StateFlow<T> =
+        this.catch { error ->
+            val firestoreError = generateSequence(error) { it.cause }
+                .filterIsInstance<FirebaseFirestoreException>()
+                .firstOrNull()
+            if (firestoreError == null && error is CancellationException) throw error
+            val root = firestoreError ?: error
+            Log.w(VM_TAG, "Stream error ($label): ${root.message}", root)
+            _statusBanner.value = "Unable to refresh your data right now. Saved offline data remains available."
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000L),
+            initialValue = initialValue
+        )
+
+    val profile: StateFlow<UserProfile> = repository.observeProfile(currentUserId)
+        .map { it ?: UserProfile(userId = currentUserId, displayName = defaultDisplayName.ifBlank { "Traveler" }) }
+        .safeStateIn(
+            UserProfile(userId = currentUserId, displayName = defaultDisplayName.ifBlank { "Traveler" }),
+            "profile"
+        )
+
+    private val _profileLoaded = MutableStateFlow(false)
+    val profileLoaded: StateFlow<Boolean> = _profileLoaded.asStateFlow()
+
+    val sessions: StateFlow<List<CompletedSession>> =
+        repository.observeSessions(currentUserId).safeStateIn(emptyList(), "sessions")
+
+    val routines: StateFlow<List<CustomRoutine>> =
+        repository.observeRoutines(currentUserId).safeStateIn(emptyList(), "routines")
+
+    val weeklyPlan: StateFlow<List<WeeklyPlanItem>> =
+        repository.observeWeeklyPlan(currentUserId).safeStateIn(emptyList(), "weeklyPlan")
+
+    val dailyTasks: StateFlow<List<DailyTask>> =
+        repository.observeDailyTasks(currentUserId).safeStateIn(emptyList(), "dailyTasks")
+
+    val characters: StateFlow<List<CharacterProgress>> =
+        repository.observeCharacters(currentUserId).safeStateIn(emptyList(), "characters")
+
+    val progressRecords: StateFlow<List<ProgressRecord>> =
+        repository.observeProgress(currentUserId).safeStateIn(emptyList(), "progress")
+
+    val bodyMetrics: StateFlow<List<BodyMetricEntry>> =
+        repository.observeBodyMetrics(currentUserId).safeStateIn(emptyList(), "bodyMetrics")
+
+    val userSupportRequests: StateFlow<List<SupportRequest>> =
+        repository.observeUserSupportRequests(currentUserId).safeStateIn(emptyList(), "supportRequests")
+
+    val globalConfig: StateFlow<AppConfig> =
+        repository.observeGlobalConfig(currentUserId).safeStateIn(AppConfig(), "globalConfig")
+
+    val leaderboard: StateFlow<List<LeaderboardEntry>> =
+        repository.observeLeaderboard(currentUserId).safeStateIn(emptyList(), "leaderboard")
+
+    private val _communityChannel = MutableStateFlow("general")
+    val communityChannel: StateFlow<String> = _communityChannel.asStateFlow()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val communityMessages: StateFlow<List<CommunityMessage>> = _communityChannel
+        .flatMapLatest { channel -> repository.observeCommunityMessages(channel, currentUserId) }
+        .safeStateIn(emptyList(), "communityMessages")
+
+    private val _adminSupportRequests = MutableStateFlow<List<SupportRequest>>(emptyList())
+    val adminSupportRequests: StateFlow<List<SupportRequest>> = _adminSupportRequests.asStateFlow()
+
+    // AI MODULE STATES
+    private val _chatHistory = MutableStateFlow<List<ChatTurn>>(emptyList())
+    val chatHistory: StateFlow<List<ChatTurn>> = _chatHistory.asStateFlow()
+
+    private val _chatStreamingText = MutableStateFlow<String?>(null)
+    val chatStreamingText: StateFlow<String?> = _chatStreamingText.asStateFlow()
+
+    private val _chatLoading = MutableStateFlow(false)
+    val chatLoading: StateFlow<Boolean> = _chatLoading.asStateFlow()
+
+    private val _chatError = MutableStateFlow<String?>(null)
+    val chatError: StateFlow<String?> = _chatError.asStateFlow()
+
+    private val _smartRecState = MutableStateFlow<AiUiState<AiWorkoutRecommendation>>(AiUiState.Idle)
+    val smartRecState: StateFlow<AiUiState<AiWorkoutRecommendation>> = _smartRecState.asStateFlow()
+
+    private val _routineDraftState = MutableStateFlow<AiUiState<AiRoutineDraft>>(AiUiState.Idle)
+    val routineDraftState: StateFlow<AiUiState<AiRoutineDraft>> = _routineDraftState.asStateFlow()
+
+    private val _aiTasksLoading = MutableStateFlow(false)
+    val aiTasksLoading: StateFlow<Boolean> = _aiTasksLoading.asStateFlow()
+
+    private val _aiQuestsError = MutableStateFlow<String?>(null)
+    val aiQuestsError: StateFlow<String?> = _aiQuestsError.asStateFlow()
+
+    private val _rerollingQuestId = MutableStateFlow<String?>(null)
+    val rerollingQuestId: StateFlow<String?> = _rerollingQuestId.asStateFlow()
+
+    private val _insightsState = MutableStateFlow<AiUiState<String>>(AiUiState.Idle)
+    val insightsState: StateFlow<AiUiState<String>> = _insightsState.asStateFlow()
+
+    private val _lifeUpgradeState = MutableStateFlow<AiUiState<AiLifeUpgradePlan>>(AiUiState.Idle)
+    val lifeUpgradeState: StateFlow<AiUiState<AiLifeUpgradePlan>> = _lifeUpgradeState.asStateFlow()
+
+    private val _savedLifePlan = MutableStateFlow<AiLifeUpgradePlan?>(null)
+    val savedLifePlan: StateFlow<AiLifeUpgradePlan?> = _savedLifePlan.asStateFlow()
+
+    init {
+        if (appContext != null) {
+            viewModelScope.launch {
+                OfflineLifePlanCache.observeSavedPlan(appContext).collect { cached ->
+                    _savedLifePlan.value = cached
+                }
+            }
+        }
+        viewModelScope.launch {
+            repository.ensureProfileInitialized(currentUserId, defaultDisplayName)
+            _profileLoaded.value = true
+            syncMyLeaderboardNow()
+            val adminVerified = repository.checkIsAdmin(currentUserId)
+            _isAdmin.value = adminVerified
+            if (adminVerified) {
+                repository.observeAllSupportRequests(currentUserId)
+                    .catch { error ->
+                        if (error is CancellationException) throw error
+                        Log.w(VM_TAG, "Admin support stream error: ${error.message}")
+                    }
+                    .collect { _adminSupportRequests.value = it }
+            }
+        }
+        // Keep public non-PII leaderboard entry automatically synced with player progress
+        viewModelScope.launch {
+            profile
+                .map { Triple(it.displayName, it.avatarKey, it.totalXp to it.completedSessionsCount) }
+                .distinctUntilChanged()
+                .collect { (name, avatar, xpAndSessions) ->
+                    if (_profileLoaded.value) {
+                        repository.syncLeaderboardEntry(
+                            userId = currentUserId,
+                            displayName = name,
+                            avatarKey = avatar,
+                            totalXp = xpAndSessions.first,
+                            completedSessionsCount = xpAndSessions.second
+                        )
+                    }
+                }
+        }
+    }
+
+    fun clearBanner() {
+        _statusBanner.value = null
+    }
+
+    fun dismissLevelUp() {
+        _levelUpRank.value = null
+    }
+
+    fun dismissWorkoutCelebration() {
+        _workoutCelebration.value = null
+    }
+
+    fun replayTodayCelebration() {
+        val currentSessions = sessions.value
+        val streak = WorkoutAnalyticsEngine.computeDailyStreak(
+            sessions = currentSessions,
+            checkInDateKeys = profile.value.checkInDates
+        )
+        val latest = currentSessions.firstOrNull()
+        _workoutCelebration.value = WorkoutCelebrationEvent(
+            sessionTitle = latest?.title?.ifBlank { "Daily Check-In & Streak Flame" } ?: "Daily Check-In & Streak Flame",
+            category = latest?.category ?: "recovery",
+            durationMin = latest?.durationMin ?: 5,
+            xpAwarded = latest?.xpAwarded ?: 15,
+            currentStreakDays = streak.currentStreakDays,
+            longestStreakDays = streak.longestStreakDays,
+            nextMilestoneDays = streak.nextMilestoneDays,
+            last7Days = streak.last7Days,
+            newRankName = null
+        )
+    }
+
+    fun todayDateKey(): String =
+        SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+
+    // =========================================================================
+    // PROFILE, ONBOARDING & CHECK-IN
+    // =========================================================================
+
+    fun completeOnboarding(
+        displayName: String,
+        language: String,
+        experienceLevel: String,
+        preferredModes: List<String>,
+        preferredDurationMin: Int,
+        avoidMovements: String,
+        starterCharacterKey: String
+    ) {
+        viewModelScope.launch {
+            val res = repository.updateProfileFields(
+                currentUserId,
+                mapOf(
+                    "displayName" to displayName.trim().ifBlank { "Traveler" }.take(50),
+                    "language" to language,
+                    "experienceLevel" to experienceLevel,
+                    "preferredModes" to preferredModes.ifEmpty { listOf("yoga") }.take(4),
+                    "preferredDurationMin" to preferredDurationMin.coerceIn(5, 90),
+                    "avoidMovements" to avoidMovements.trim().take(200),
+                    "selectedCharacterId" to starterCharacterKey,
+                    "avatarKey" to starterCharacterKey,
+                    "onboardingDone" to true
+                )
+            )
+            repository.selectCharacter(currentUserId, starterCharacterKey)
+            if (res.isFailure) {
+                _statusBanner.value = safeUserError("Could not save onboarding. Please try again.", res.exceptionOrNull())
+            }
+        }
+    }
+
+    fun updateDailyCheckIn(checkInValue: String) {
+        viewModelScope.launch {
+            val safeValue = if (checkInValue in listOf("", "steady", "low_energy", "gentle", "rest")) checkInValue else "steady"
+            if (safeValue.isBlank()) {
+                val res = repository.updateProfileFields(currentUserId, mapOf("dailyCheckIn" to ""))
+                if (res.isFailure) _statusBanner.value = "Could not update check-in."
+                return@launch
+            }
+            val p = profile.value
+            val todayKey = todayDateKey()
+            val alreadyCheckedInToday = (p.lastCheckInDateKey == todayKey) || (todayKey in p.checkInDates)
+            val mergedDates = (p.checkInDates + todayKey)
+                .filter { it.isNotBlank() }
+                .distinct()
+                .sorted()
+                .takeLast(120)
+            val bonusXp = if (alreadyCheckedInToday) 0 else 15
+            val newTotalXp = p.totalXp + bonusXp
+            val prevRank = RankSystem.rankForXp(p.totalXp).name
+
+            val updates = mutableMapOf<String, Any?>(
+                "dailyCheckIn" to safeValue,
+                "lastCheckInDateKey" to todayKey,
+                "checkInDates" to mergedDates
+            )
+            if (bonusXp > 0) {
+                updates["totalXp"] = newTotalXp
+            }
+
+            val res = repository.updateProfileFields(currentUserId, updates)
+            if (res.isSuccess) {
+                val streak = WorkoutAnalyticsEngine.computeDailyStreak(
+                    sessions = sessions.value,
+                    checkInDateKeys = mergedDates
+                )
+                if (bonusXp > 0) {
+                    val newRank = RankSystem.rankForXp(newTotalXp).name
+                    if (newRank != prevRank) _levelUpRank.value = newRank
+                    _statusBanner.value = "Daily Check-In Flame Lit! +$bonusXp XP • ${streak.currentStreakDays}-day streak!${syncNote()}"
+                } else {
+                    _statusBanner.value = "Today's check-in updated (${streak.currentStreakDays}-day flame active).${syncNote()}"
+                }
+            } else {
+                _statusBanner.value = "Could not save daily check-in."
+            }
+        }
+    }
+
+    fun suggestedSessionForCheckIn(checkIn: String): TrainingSessionTemplate {
+        return when (checkIn) {
+            "rest" -> TrainingCatalog.byId("breath_focus")!!
+            "low_energy" -> TrainingCatalog.byId("reset_restore")!!
+            "gentle" -> TrainingCatalog.byId("mobility_flow")!!
+            "steady" -> TrainingCatalog.byId("bodyweight_basics")!!
+            else -> TrainingCatalog.byId("mobility_flow")!!
+        }
+    }
+
+    fun updateSettings(updates: Map<String, Any?>) {
+        viewModelScope.launch {
+            val res = repository.updateProfileFields(currentUserId, updates)
+            if (res.isFailure) {
+                _statusBanner.value = safeUserError("Could not update settings right now.", res.exceptionOrNull())
+            }
+        }
+    }
+
+    // =========================================================================
+    // BODY METRICS (WEIGHT, BMI) & FITNESS GOALS
+    // =========================================================================
+
+    fun logBodyMetric(weightKg: Double, heightCm: Double, note: String = "") {
+        if (weightKg !in 25.0..350.0) {
+            _statusBanner.value = "Please enter a valid weight between 25 and 350 kg."
+            return
+        }
+        if (heightCm !in 80.0..250.0) {
+            _statusBanner.value = "Please enter a valid height between 80 and 250 cm."
+            return
+        }
+        viewModelScope.launch {
+            val res = repository.addBodyMetric(
+                userId = currentUserId,
+                weightKg = weightKg,
+                heightCm = heightCm,
+                dateKey = todayDateKey(),
+                note = note
+            )
+            res.onSuccess { bmi ->
+                _statusBanner.value = "Recorded ${"%.1f".format(weightKg)} kg • BMI ${"%.1f".format(bmi)}!${syncNote()}"
+            }.onFailure { err ->
+                _statusBanner.value = safeUserError("Could not save body metric entry.", err)
+            }
+        }
+    }
+
+    fun deleteBodyMetric(entryId: String) {
+        viewModelScope.launch {
+            val res = repository.deleteBodyMetric(currentUserId, entryId)
+            if (res.isSuccess) {
+                _statusBanner.value = "Weight & BMI entry removed.${syncNote()}"
+            } else {
+                _statusBanner.value = safeUserError("Could not delete entry right now.", res.exceptionOrNull())
+            }
+        }
+    }
+
+    fun saveFitnessGoals(
+        fitnessGoal: String,
+        goalSummary: String,
+        weeklySessionsGoal: Int,
+        heightCm: Double?,
+        targetWeightKg: Double?
+    ) {
+        val validGoalKeys = BodyMetricsEngine.fitnessGoals.map { it.key } + ""
+        val safeGoal = if (fitnessGoal in validGoalKeys) fitnessGoal else ""
+        val safeWeekly = weeklySessionsGoal.coerceIn(1, 14)
+        val safeHeight = heightCm?.takeIf { it in 80.0..250.0 } ?: 0.0
+        val safeTargetWeight = targetWeightKg?.takeIf { it in 25.0..350.0 } ?: 0.0
+        viewModelScope.launch {
+            val updates = mapOf(
+                "fitnessGoal" to safeGoal,
+                "goalSummary" to goalSummary.trim().take(160),
+                "weeklySessionsGoal" to safeWeekly,
+                "heightCm" to safeHeight,
+                "targetWeightKg" to safeTargetWeight
+            )
+            val res = repository.updateProfileFields(currentUserId, updates)
+            _statusBanner.value = if (res.isSuccess) {
+                "Fitness goals saved!${syncNote()}"
+            } else {
+                safeUserError("Could not save fitness goals right now.", res.exceptionOrNull())
+            }
+        }
+    }
+
+    // =========================================================================
+    // SESSION COMPLETION & HISTORY
+    // =========================================================================
+
+    fun completeSession(
+        title: String,
+        category: String,
+        durationMin: Int,
+        xpAwarded: Int,
+        notes: String = ""
+    ) {
+        viewModelScope.launch {
+            val p = profile.value
+            val prevRank = RankSystem.rankForXp(p.totalXp).name
+            val res = repository.logCompletedSession(
+                userId = currentUserId,
+                title = title,
+                category = category,
+                durationMin = durationMin,
+                xpAwarded = xpAwarded,
+                notes = notes,
+                currentTotalXp = p.totalXp,
+                currentCompletedCount = p.completedSessionsCount
+            )
+            res.onSuccess { newTotalXp ->
+                val newRank = RankSystem.rankForXp(newTotalXp).name
+                val ascendedRank = if (newRank != prevRank) newRank else null
+                val streak = WorkoutAnalyticsEngine.computeDailyStreak(
+                    sessions = sessions.value,
+                    includeTodaySession = true,
+                    checkInDateKeys = p.checkInDates
+                )
+                _workoutCelebration.value = WorkoutCelebrationEvent(
+                    sessionTitle = title,
+                    category = category,
+                    durationMin = durationMin,
+                    xpAwarded = xpAwarded,
+                    currentStreakDays = streak.currentStreakDays,
+                    longestStreakDays = streak.longestStreakDays,
+                    nextMilestoneDays = streak.nextMilestoneDays,
+                    last7Days = streak.last7Days,
+                    newRankName = ascendedRank
+                )
+                _statusBanner.value = "Session saved! +$xpAwarded XP • ${streak.currentStreakDays}-day streak!${syncNote()}"
+            }.onFailure {
+                _statusBanner.value = safeUserError("Could not save session right now.", it)
+            }
+        }
+    }
+
+    fun updateSessionNotes(sessionId: String, notes: String) {
+        viewModelScope.launch {
+            val res = repository.updateSessionNotes(currentUserId, sessionId, notes)
+            _statusBanner.value = if (res.isSuccess) "Session notes updated." else "Could not update notes."
+        }
+    }
+
+    fun deleteSession(sessionId: String) {
+        viewModelScope.launch {
+            val res = repository.deleteSession(currentUserId, sessionId)
+            _statusBanner.value = if (res.isSuccess) "Session record deleted." else "Could not delete session."
+        }
+    }
+
+    // =========================================================================
+    // CUSTOM ROUTINES
+    // =========================================================================
+
+    fun saveRoutine(
+        title: String,
+        description: String,
+        steps: List<RoutineStep>,
+        preferredDays: List<String>,
+        aiGenerated: Boolean
+    ) {
+        viewModelScope.launch {
+            val res = repository.saveRoutine(currentUserId, title, description, steps, preferredDays, aiGenerated)
+            _statusBanner.value = if (res.isSuccess) "Routine saved to your cloud library." else "Failed to save routine."
+            if (res.isSuccess) _routineDraftState.value = AiUiState.Idle
+        }
+    }
+
+    fun updateRoutine(
+        routineId: String,
+        title: String,
+        description: String,
+        steps: List<RoutineStep>,
+        preferredDays: List<String>
+    ) {
+        viewModelScope.launch {
+            val res = repository.updateRoutine(currentUserId, routineId, title, description, steps, preferredDays)
+            _statusBanner.value = if (res.isSuccess) "Routine updated." else "Failed to update routine."
+        }
+    }
+
+    fun duplicateRoutine(routine: CustomRoutine) {
+        saveRoutine(
+            title = "${routine.title} (Copy)".take(100),
+            description = routine.description,
+            steps = routine.sessionItems,
+            preferredDays = routine.preferredDays,
+            aiGenerated = routine.aiGenerated
+        )
+    }
+
+    fun deleteRoutine(routineId: String) {
+        viewModelScope.launch {
+            val res = repository.deleteRoutine(currentUserId, routineId)
+            _statusBanner.value = if (res.isSuccess) "Routine deleted." else "Could not delete routine."
+        }
+    }
+
+    // =========================================================================
+    // WEEKLY PLANNER
+    // =========================================================================
+
+    fun addWeeklyPlanItem(dayOfWeek: String, title: String, category: String, durationMin: Int, restDay: Boolean) {
+        viewModelScope.launch {
+            val res = repository.addWeeklyPlanItem(currentUserId, dayOfWeek, title, category, durationMin, restDay)
+            _statusBanner.value = if (res.isSuccess) "Added to $dayOfWeek." else "Could not add to planner."
+        }
+    }
+
+    fun updateWeeklyPlanItem(planId: String, dayOfWeek: String, completed: Boolean) {
+        viewModelScope.launch {
+            val res = repository.updateWeeklyPlanItem(currentUserId, planId, dayOfWeek, completed)
+            if (res.isFailure) _statusBanner.value = "Could not update planned item."
+        }
+    }
+
+    fun deleteWeeklyPlanItem(planId: String) {
+        viewModelScope.launch {
+            val res = repository.deleteWeeklyPlanItem(currentUserId, planId)
+            if (res.isSuccess) _statusBanner.value = "Removed from weekly planner."
+        }
+    }
+
+    // =========================================================================
+    // DAILY TASKS
+    // =========================================================================
+
+    fun addDailyTask(title: String, description: String, category: String, estimatedMin: Int, xpReward: Int = 25) {
+        viewModelScope.launch {
+            val res = repository.addDailyTask(currentUserId, title, description, category, estimatedMin, xpReward, todayDateKey())
+            if (res.isFailure) _statusBanner.value = "Could not add task."
+        }
+    }
+
+    fun adoptAnimeTemplateRoutine(template: com.example.data.AnimeWorkoutTemplate, tierLabel: String) {
+        viewModelScope.launch {
+            val steps = template.weeklySchedule.map { day ->
+                RoutineStep(
+                    title = "${day.dayOfWeek}: ${day.title}".take(100),
+                    category = day.category,
+                    durationMin = day.durationMin,
+                    restDay = day.restDay
+                )
+            }
+            val activeDays = template.weeklySchedule.filter { !it.restDay }.map { it.dayOfWeek }
+            val res = repository.saveRoutine(
+                userId = currentUserId,
+                title = "${template.name} ($tierLabel)".take(100),
+                description = "${template.inspiration} — ${template.tagline}".take(400),
+                steps = steps,
+                preferredDays = activeDays,
+                aiGenerated = false
+            )
+            _statusBanner.value = if (res.isSuccess) {
+                "${template.name} saved to your Routines!"
+            } else {
+                "Could not save template routine."
+            }
+        }
+    }
+
+    fun applyAnimeTemplateToWeeklyPlan(template: com.example.data.AnimeWorkoutTemplate) {
+        viewModelScope.launch {
+            var addedCount = 0
+            template.weeklySchedule.forEach { day ->
+                val res = repository.addWeeklyPlanItem(
+                    userId = currentUserId,
+                    dayOfWeek = day.dayOfWeek,
+                    title = day.title.take(100),
+                    category = day.category,
+                    durationMin = day.durationMin,
+                    restDay = day.restDay
+                )
+                if (res.isSuccess) addedCount++
+            }
+            _statusBanner.value = if (addedCount > 0) {
+                "Applied ${template.name} ($addedCount days) to your Weekly Planner!"
+            } else {
+                "Could not apply template to Weekly Planner."
+            }
+        }
+    }
+
+    fun addDietHabitsToDailyTasks(plan: com.example.data.DietPlanTemplate) {
+        viewModelScope.launch {
+            var added = 0
+            plan.dailyHabits.forEach { (habitTitle, habitDesc) ->
+                val res = repository.addDailyTask(
+                    userId = currentUserId,
+                    title = habitTitle.take(120),
+                    description = "${plan.name}: $habitDesc".take(300),
+                    category = "wellness",
+                    estimatedMin = 5,
+                    xpReward = 20,
+                    dateKey = todayDateKey()
+                )
+                if (res.isSuccess) added++
+            }
+            _statusBanner.value = if (added > 0) {
+                "Added $added wholesome habits from ${plan.name} to Daily Tasks!${syncNote()}"
+            } else {
+                "Could not add diet habits right now."
+            }
+        }
+    }
+
+    fun adoptTemplateLifeHabits(template: AnimeWorkoutTemplate) {
+        viewModelScope.launch {
+            var added = 0
+            template.lifeDossier.lifeHabits.forEach { (habitTitle, habitDesc) ->
+                val res = repository.addDailyTask(
+                    userId = currentUserId,
+                    title = habitTitle.take(120),
+                    description = "${template.inspiration} Life Habit: $habitDesc".take(300),
+                    category = "wellness",
+                    estimatedMin = 10,
+                    xpReward = 25,
+                    dateKey = todayDateKey()
+                )
+                if (res.isSuccess) added++
+            }
+            _statusBanner.value = if (added > 0) {
+                "Added $added daily life habits from ${template.name} to your Tasks!${syncNote()}"
+            } else {
+                "Could not add life habits right now."
+            }
+        }
+    }
+
+    fun adoptLifeUpgradeHabits(plan: AiLifeUpgradePlan) {
+        viewModelScope.launch {
+            var added = 0
+            plan.actionableHabits.forEach { habit ->
+                val res = repository.addDailyTask(
+                    userId = currentUserId,
+                    title = habit.title.take(120),
+                    description = "${plan.pillar}: ${habit.description}".take(300),
+                    category = habit.category,
+                    estimatedMin = habit.estimatedMin,
+                    xpReward = habit.xpReward,
+                    dateKey = todayDateKey()
+                )
+                if (res.isSuccess) added++
+            }
+            _statusBanner.value = if (added > 0) {
+                "Added $added AI Life Upgrade habits to your Daily Tasks!${syncNote()}"
+            } else {
+                "Could not save AI life habits right now."
+            }
+        }
+    }
+
+    fun completeTask(task: DailyTask) {
+        viewModelScope.launch {
+            val p = profile.value
+            val prevRank = RankSystem.rankForXp(p.totalXp).name
+            val res = repository.updateTaskStatus(currentUserId, task, "completed", p.totalXp)
+            res.onSuccess { newXp ->
+                val newRank = RankSystem.rankForXp(newXp).name
+                val ascendedRank = if (newRank != prevRank) newRank else null
+                val meta = DailyQuestParser.parseQuestMeta(task)
+                if (meta.isAiQuest) {
+                    val streak = WorkoutAnalyticsEngine.computeDailyStreak(
+                        sessions = sessions.value,
+                        checkInDateKeys = p.checkInDates
+                    )
+                    _workoutCelebration.value = WorkoutCelebrationEvent(
+                        sessionTitle = "Daily Quest: ${task.title}",
+                        category = task.category,
+                        durationMin = task.estimatedMin,
+                        xpAwarded = task.xpReward,
+                        currentStreakDays = streak.currentStreakDays,
+                        longestStreakDays = streak.longestStreakDays,
+                        nextMilestoneDays = streak.nextMilestoneDays,
+                        last7Days = streak.last7Days,
+                        newRankName = ascendedRank
+                    )
+                    _statusBanner.value = "Daily Quest cleared! +${task.xpReward} XP!${syncNote()}"
+                } else {
+                    if (ascendedRank != null) _levelUpRank.value = ascendedRank
+                    _statusBanner.value = "Optional task completed! +${task.xpReward} XP.${syncNote()}"
+                }
+            }.onFailure {
+                _statusBanner.value = safeUserError("Could not complete task right now.", it)
+            }
+        }
+    }
+
+    fun skipTask(task: DailyTask) {
+        viewModelScope.launch {
+            val res = repository.updateTaskStatus(currentUserId, task, "skipped", profile.value.totalXp)
+            if (res.isSuccess) _statusBanner.value = "Task skipped — zero penalty."
+        }
+    }
+
+    fun deleteTask(taskId: String) {
+        viewModelScope.launch {
+            repository.deleteDailyTask(currentUserId, taskId)
+        }
+    }
+
+    // =========================================================================
+    // ANIME RPG CHARACTERS
+    // =========================================================================
+
+    fun selectCharacter(characterKey: String) {
+        viewModelScope.launch {
+            val res = repository.selectCharacter(currentUserId, characterKey)
+            _statusBanner.value = if (res.isSuccess) {
+                "${CharacterCatalog.byKey(characterKey).name} is now your active companion."
+            } else {
+                "Could not select companion."
+            }
+        }
+    }
+
+    fun evolveCharacter(characterKey: String, nextStage: Int) {
+        viewModelScope.launch {
+            val res = repository.evolveCharacter(currentUserId, characterKey, nextStage)
+            _statusBanner.value = if (res.isSuccess) {
+                "${CharacterCatalog.byKey(characterKey).name} evolved to Stage $nextStage!"
+            } else {
+                "Could not evolve character."
+            }
+        }
+    }
+
+    // =========================================================================
+    // AI MODULES A–G (REAL GEMINI VIA FIREBASE AI LOGIC)
+    // =========================================================================
+
+    fun sendCoachMessage(mode: String, message: String) {
+        val trimmed = message.trim()
+        if (trimmed.isBlank() || _chatLoading.value) return
+        viewModelScope.launch {
+            val prior = _chatHistory.value
+            _chatHistory.value = prior + ChatTurn(isUser = true, text = trimmed)
+            _chatLoading.value = true
+            _chatError.value = null
+            _chatStreamingText.value = ""
+            try {
+                var finalReply = ""
+                aiService.streamCoachReply(mode, trimmed, prior, profile.value).collect { partial ->
+                    finalReply = partial
+                    _chatStreamingText.value = partial
+                }
+                _chatHistory.value = _chatHistory.value + ChatTurn(isUser = false, text = finalReply)
+                _chatStreamingText.value = null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(VM_TAG, "AI Coach error", e)
+                _chatStreamingText.value = null
+                _chatError.value = safeUserError("Couldn't reach AI Coach right now. Please tap Retry.", e)
+            } finally {
+                _chatLoading.value = false
+            }
+        }
+    }
+
+    fun clearChatHistory() {
+        _chatHistory.value = emptyList()
+        _chatError.value = null
+        _chatStreamingText.value = null
+    }
+
+    fun requestSmartWorkout(requestedMode: String, availableMin: Int) {
+        viewModelScope.launch {
+            _smartRecState.value = AiUiState.Loading
+            val res = aiService.generateSmartRecommendation(
+                profile = profile.value,
+                requestedMode = requestedMode,
+                availableMinutes = availableMin,
+                recentSessionTitles = sessions.value.map { it.title }
+            )
+            _smartRecState.value = res.fold(
+                onSuccess = { AiUiState.Success(it) },
+                onFailure = { AiUiState.Error(safeUserError("Couldn't generate a recommendation right now. Please retry.", it)) }
+            )
+        }
+    }
+
+    fun requestAiRoutineDraft(naturalPrompt: String) {
+        if (naturalPrompt.isBlank()) return
+        viewModelScope.launch {
+            _routineDraftState.value = AiUiState.Loading
+            val res = aiService.generateRoutineDraft(naturalPrompt, profile.value)
+            _routineDraftState.value = res.fold(
+                onSuccess = { AiUiState.Success(it) },
+                onFailure = { AiUiState.Error(safeUserError("Couldn't draft your routine right now. Please retry.", it)) }
+            )
+        }
+    }
+
+    fun clearRoutineDraft() {
+        _routineDraftState.value = AiUiState.Idle
+    }
+
+    fun clearAiQuestsError() {
+        _aiQuestsError.value = null
+    }
+
+    fun generateAiDailyTasks() {
+        generateAiDailyQuests("Mixed")
+    }
+
+    fun generateAiDailyQuests(focusTheme: String = "Mixed") {
+        if (_aiTasksLoading.value) return
+        viewModelScope.launch {
+            _aiQuestsError.value = null
+            _aiTasksLoading.value = true
+            try {
+                val currentStreak = WorkoutAnalyticsEngine.computeDailyStreak(sessions.value).currentStreakDays
+                val existingTitles = dailyTasks.value.map { it.title }
+                val res = aiService.generateDailyQuests(
+                    profile = profile.value,
+                    focusTheme = focusTheme,
+                    questCount = 3,
+                    existingTitles = existingTitles,
+                    currentStreakDays = currentStreak
+                )
+                res.onSuccess { drafts ->
+                    var saved = 0
+                    drafts.forEach { d ->
+                        val encodedDesc = DailyQuestParser.formatQuestDescription(
+                            tier = d.difficultyTier,
+                            objectiveLine = d.objectiveLine,
+                            tip = d.tip
+                        )
+                        val r = repository.addDailyTask(
+                            userId = currentUserId,
+                            title = d.title,
+                            description = encodedDesc,
+                            category = d.category,
+                            estimatedMin = d.estimatedMin,
+                            xpReward = d.xpReward,
+                            dateKey = todayDateKey()
+                        )
+                        if (r.isSuccess) saved++
+                    }
+                    _statusBanner.value = "Generated $saved unique AI Daily Quests ($focusTheme)!${syncNote()}"
+                }.onFailure { err ->
+                    val msg = safeUserError("Couldn't generate Daily Quests right now. Please retry.", err)
+                    _aiQuestsError.value = msg
+                    _statusBanner.value = msg
+                }
+            } finally {
+                _aiTasksLoading.value = false
+            }
+        }
+    }
+
+    fun rerollDailyQuest(task: DailyTask, focusTheme: String = "Mixed") {
+        if (_aiTasksLoading.value || _rerollingQuestId.value != null) return
+        viewModelScope.launch {
+            _aiQuestsError.value = null
+            _rerollingQuestId.value = task.id
+            try {
+                val currentStreak = WorkoutAnalyticsEngine.computeDailyStreak(sessions.value).currentStreakDays
+                val existingTitles = (dailyTasks.value.map { it.title } + task.title).distinct()
+                val res = aiService.generateDailyQuests(
+                    profile = profile.value,
+                    focusTheme = focusTheme,
+                    questCount = 1,
+                    existingTitles = existingTitles,
+                    currentStreakDays = currentStreak
+                )
+                res.onSuccess { drafts ->
+                    val replacement = drafts.firstOrNull()
+                    if (replacement != null) {
+                        val encodedDesc = DailyQuestParser.formatQuestDescription(
+                            tier = replacement.difficultyTier,
+                            objectiveLine = replacement.objectiveLine,
+                            tip = replacement.tip
+                        )
+                        val addRes = repository.addDailyTask(
+                            userId = currentUserId,
+                            title = replacement.title,
+                            description = encodedDesc,
+                            category = replacement.category,
+                            estimatedMin = replacement.estimatedMin,
+                            xpReward = replacement.xpReward,
+                            dateKey = todayDateKey()
+                        )
+                        if (addRes.isSuccess) {
+                            repository.deleteDailyTask(currentUserId, task.id)
+                            _statusBanner.value = "Rerolled quest: ${replacement.title}!${syncNote()}"
+                        } else {
+                            _aiQuestsError.value = "Could not save replacement quest."
+                        }
+                    } else {
+                        _aiQuestsError.value = "Couldn't generate a replacement quest. Please retry."
+                    }
+                }.onFailure { err ->
+                    val msg = safeUserError("Couldn't reroll this quest right now. Please retry.", err)
+                    _aiQuestsError.value = msg
+                    _statusBanner.value = msg
+                }
+            } finally {
+                _rerollingQuestId.value = null
+            }
+        }
+    }
+
+    fun requestProgressInsights() {
+        viewModelScope.launch {
+            _insightsState.value = AiUiState.Loading
+            val res = aiService.generateProgressInsights(profile.value, sessions.value, routines.value)
+            _insightsState.value = res.fold(
+                onSuccess = { AiUiState.Success(it) },
+                onFailure = { AiUiState.Error(safeUserError("Couldn't generate progress insights right now. Please retry.", it)) }
+            )
+        }
+    }
+
+    fun requestLifeUpgradePlan(pillar: String, userGoal: String, dailyMinutes: Int) {
+        viewModelScope.launch {
+            _lifeUpgradeState.value = AiUiState.Loading
+            val res = aiService.generateLifeUpgradePlan(
+                pillar = pillar,
+                userGoal = userGoal,
+                dailyMinutes = dailyMinutes,
+                profile = profile.value
+            )
+            res.onSuccess { plan ->
+                _lifeUpgradeState.value = AiUiState.Success(plan)
+                _savedLifePlan.value = plan
+                if (appContext != null) {
+                    OfflineLifePlanCache.savePlan(appContext, plan)
+                }
+            }.onFailure { err ->
+                _lifeUpgradeState.value = AiUiState.Error(
+                    safeUserError("Couldn't generate your Life Blueprint right now. Please retry.", err)
+                )
+            }
+        }
+    }
+
+    // =========================================================================
+    // SUPPORT, EXPORT, ADMIN & ACCOUNT DELETION
+    // =========================================================================
+
+    fun submitSupportRequest(subject: String, message: String, category: String) {
+        viewModelScope.launch {
+            val res = repository.submitSupportRequest(currentUserId, subject, message, category)
+            _statusBanner.value = if (res.isSuccess) "Submitted to NEXUS support." else "Submission failed."
+        }
+    }
+
+    fun resolveSupportRequest(requestId: String) {
+        viewModelScope.launch {
+            val res = repository.resolveSupportRequest(requestId)
+            _statusBanner.value = if (res.isSuccess) "Ticket marked resolved." else "Admin permission required."
+        }
+    }
+
+    fun updateGlobalConfig(aiEnabled: Boolean, viewer3d: Boolean, bannerNote: String) {
+        viewModelScope.launch {
+            val res = repository.updateGlobalConfig(aiEnabled, viewer3d, bannerNote)
+            _statusBanner.value = if (res.isSuccess) "App configuration updated." else "Admin update denied."
+        }
+    }
+
+    fun buildExportJson(): String =
+        repository.buildExportJson(profile.value, sessions.value, routines.value, dailyTasks.value)
+
+    // =========================================================================
+    // COMMUNITY PLAYER CHAT & LEADERBOARD ACTIONS
+    // =========================================================================
+
+    fun setCommunityChannel(channel: String) {
+        if (channel in listOf("general", "workouts", "habits", "partners")) {
+            _communityChannel.value = channel
+        }
+    }
+
+    fun sendCommunityMessage(text: String) {
+        val clean = text.trim()
+        if (clean.isBlank()) return
+        viewModelScope.launch {
+            val p = profile.value
+            val rank = RankSystem.rankForXp(p.totalXp).name
+            val res = repository.sendCommunityMessage(
+                userId = currentUserId,
+                displayName = p.displayName,
+                avatarKey = p.avatarKey,
+                rankName = rank,
+                channel = _communityChannel.value,
+                text = clean
+            )
+            if (res.isFailure) {
+                _statusBanner.value = safeUserError("Could not send message right now.", res.exceptionOrNull())
+            }
+        }
+    }
+
+    fun cheerCommunityMessage(messageId: String) {
+        viewModelScope.launch {
+            val res = repository.cheerCommunityMessage(messageId)
+            if (res.isFailure) {
+                _statusBanner.value = "Could not cheer message right now."
+            }
+        }
+    }
+
+    fun deleteCommunityMessage(messageId: String) {
+        viewModelScope.launch {
+            val res = repository.deleteCommunityMessage(messageId)
+            if (res.isSuccess) {
+                _statusBanner.value = "Message deleted.${syncNote()}"
+            }
+        }
+    }
+
+    fun sendPlayerKudos(targetUserId: String, targetName: String) {
+        if (targetUserId == currentUserId) {
+            _statusBanner.value = "Send kudos to encourage fellow players!"
+            return
+        }
+        viewModelScope.launch {
+            val res = repository.sendLeaderboardKudos(targetUserId)
+            _statusBanner.value = if (res.isSuccess) {
+                "Sent kudos to $targetName!${syncNote()}"
+            } else {
+                safeUserError("Could not send kudos right now.", res.exceptionOrNull())
+            }
+        }
+    }
+
+    fun syncMyLeaderboardNow() {
+        viewModelScope.launch {
+            val p = profile.value
+            val res = repository.syncLeaderboardEntry(
+                userId = currentUserId,
+                displayName = p.displayName,
+                avatarKey = p.avatarKey,
+                totalXp = p.totalXp,
+                completedSessionsCount = p.completedSessionsCount
+            )
+            if (res.isSuccess) {
+                _statusBanner.value = "Leaderboard rank synced!${syncNote()}"
+            }
+        }
+    }
+
+    fun deleteAccountData(onComplete: () -> Unit) {
+        viewModelScope.launch {
+            val res = repository.deleteUserAccountData(currentUserId)
+            if (res.isSuccess) {
+                onComplete()
+            } else {
+                _statusBanner.value = safeUserError("Could not delete account data right now.", res.exceptionOrNull())
+            }
+        }
+    }
+}
