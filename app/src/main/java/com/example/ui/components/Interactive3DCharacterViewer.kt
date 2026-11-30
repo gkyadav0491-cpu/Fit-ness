@@ -143,9 +143,11 @@ internal fun Interactive3DCharacterStage(
             Box(modifier = Modifier.fillMaxSize()) {
                 // 3D Perspective Pedestal + Evolution Orbital Rings + Aura Particles
                 Canvas(modifier = Modifier.fillMaxSize()) {
+                    if (size.width <= 0f || size.height <= 0f) return@Canvas
                     val cx = size.width / 2f
                     val cy = size.height / 2f
                     val baseR = size.minDimension * 0.36f * zoom
+                    val glowRadius = (baseR * 1.65f).coerceAtLeast(1f)
 
                     // Ambient stage radial glow matching character color & evolution stage
                     drawCircle(
@@ -155,9 +157,9 @@ internal fun Interactive3DCharacterStage(
                                 Color.Transparent
                             ),
                             center = Offset(cx, cy),
-                            radius = baseR * 1.65f
+                            radius = glowRadius
                         ),
-                        radius = baseR * 1.65f,
+                        radius = glowRadius,
                         center = Offset(cx, cy)
                     )
 

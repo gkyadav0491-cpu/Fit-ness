@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 
 private val Context.nexusUiDataStore by preferencesDataStore(name = "nexus_ui_prefs")
@@ -25,13 +26,15 @@ object DesktopPreferences {
     private val KEY_LAYOUT_MODE = stringPreferencesKey("display_layout_mode")
 
     fun layoutModeFlow(context: Context): Flow<DisplayLayoutMode> =
-        context.nexusUiDataStore.data.map { prefs ->
-            DisplayLayoutMode.fromKey(prefs[KEY_LAYOUT_MODE])
-        }
+        context.applicationContext.nexusUiDataStore.data
+            .map { prefs -> DisplayLayoutMode.fromKey(prefs[KEY_LAYOUT_MODE]) }
+            .catch { emit(DisplayLayoutMode.AUTO) }
 
     suspend fun setLayoutMode(context: Context, mode: DisplayLayoutMode) {
-        context.nexusUiDataStore.edit { prefs ->
-            prefs[KEY_LAYOUT_MODE] = mode.key
+        runCatching {
+            context.applicationContext.nexusUiDataStore.edit { prefs ->
+                prefs[KEY_LAYOUT_MODE] = mode.key
+            }
         }
     }
 }

@@ -779,6 +779,7 @@ private fun AnimeHeroEvolutionCanvas(
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
+        if (w <= 0f || h <= 0f) return@Canvas
         val cx = w * 0.5f
         val groundY = h * 0.80f
         val bobY = (activeBreath - 0.5f) * 6.dp.toPx()
@@ -825,6 +826,7 @@ private fun AnimeHeroEvolutionCanvas(
         }
 
         // 4. Radial Spirit Aura Glow & Stage 4+ Rising Spirit Flames
+        val auraRadius = (h * (0.34f + evolutionStage * 0.05f)).coerceAtLeast(1f)
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
@@ -833,10 +835,10 @@ private fun AnimeHeroEvolutionCanvas(
                     Color.Transparent
                 ),
                 center = Offset(cx, h * 0.48f + bobY),
-                radius = h * (0.34f + evolutionStage * 0.05f)
+                radius = auraRadius
             ),
             center = Offset(cx, h * 0.48f + bobY),
-            radius = h * (0.34f + evolutionStage * 0.05f)
+            radius = auraRadius
         )
 
         if (evolutionStage >= 4) {

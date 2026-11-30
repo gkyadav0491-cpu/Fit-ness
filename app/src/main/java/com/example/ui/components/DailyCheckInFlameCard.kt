@@ -172,6 +172,7 @@ fun AnimatedStreakFlameCanvas(
     ) {
         val w = size.width
         val h = size.height
+        if (w <= 0f || h <= 0f) return@Canvas
         val cx = w * 0.5f
         val baseY = h * 0.88f
 
@@ -185,7 +186,8 @@ fun AnimatedStreakFlameCanvas(
         } + burst * 0.22f
 
         // 1. Heat aura radial glow behind flame
-        val auraRadius = minOf(w, h) * (0.42f + (if (isLit) 0.12f * liveFlicker else 0f) + burst * 0.24f)
+        val auraRadius = (minOf(w, h) * (0.42f + (if (isLit) 0.12f * liveFlicker else 0f) + burst * 0.24f))
+            .coerceAtLeast(1f)
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(

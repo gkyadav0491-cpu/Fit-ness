@@ -219,7 +219,7 @@ fun AppNavigation() {
         runCatching { CredentialManager.create(context) }.getOrNull()
     }
 
-    val layoutMode by DesktopPreferences.layoutModeFlow(context)
+    val layoutMode by remember(context) { DesktopPreferences.layoutModeFlow(context) }
         .collectAsStateWithLifecycle(initialValue = DisplayLayoutMode.AUTO)
     val isOnline by remember(context) { OfflineNetworkMonitor.observeIsOnline(context) }
         .collectAsStateWithLifecycle(initialValue = OfflineNetworkMonitor.isOnlineNow(context))

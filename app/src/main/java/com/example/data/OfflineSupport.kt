@@ -16,6 +16,7 @@ import com.google.firebase.firestore.PersistentCacheSettings
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
@@ -133,10 +134,12 @@ object OfflineLifePlanCache {
     private val KEY_LAST_LIFE_PLAN = stringPreferencesKey("last_ai_life_upgrade_plan_json")
 
     fun observeSavedPlan(context: Context): Flow<AiLifeUpgradePlan?> {
-        return context.applicationContext.offlineCacheDataStore.data.map { prefs ->
-            val raw = prefs[KEY_LAST_LIFE_PLAN] ?: return@map null
-            decodePlan(raw)
-        }
+        return context.applicationContext.offlineCacheDataStore.data
+            .map { prefs ->
+                val raw = prefs[KEY_LAST_LIFE_PLAN] ?: return@map null
+                decodePlan(raw)
+            }
+            .catch { emit(null) }
     }
 
     suspend fun savePlan(context: Context, plan: AiLifeUpgradePlan) {
@@ -216,10 +219,12 @@ object OfflineDailyWorkoutCache {
     private val KEY_LAST_DAILY_WORKOUT = stringPreferencesKey("last_ai_daily_workout_plan_json")
 
     fun observeSavedPlan(context: Context): Flow<AiDailyWorkoutPlan?> {
-        return context.applicationContext.offlineCacheDataStore.data.map { prefs ->
-            val raw = prefs[KEY_LAST_DAILY_WORKOUT] ?: return@map null
-            decodePlan(raw)
-        }
+        return context.applicationContext.offlineCacheDataStore.data
+            .map { prefs ->
+                val raw = prefs[KEY_LAST_DAILY_WORKOUT] ?: return@map null
+                decodePlan(raw)
+            }
+            .catch { emit(null) }
     }
 
     suspend fun savePlan(context: Context, plan: AiDailyWorkoutPlan) {

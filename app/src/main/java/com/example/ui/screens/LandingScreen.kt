@@ -565,7 +565,7 @@ fun LandingScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    templates.forEachIndexed { idx, tpl ->
+                    templates.take(12).forEachIndexed { idx, tpl ->
                         EditorialTemplateRailCard(
                             template = tpl,
                             onClick = { onOpenTemplate(tpl.id) },

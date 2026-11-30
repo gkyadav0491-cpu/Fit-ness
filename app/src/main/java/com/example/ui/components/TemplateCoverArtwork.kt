@@ -281,29 +281,32 @@ fun TemplateCoverArtwork(
 private fun DrawScope.drawEditorialBackdrop(spec: UniquePosterSpec) {
     val w = size.width
     val h = size.height
+    if (w <= 0f || h <= 0f) return
     val accent = spec.palette.accent
     val secondary = spec.palette.secondary
     val ink = spec.palette.inkLight
     val cx = w * spec.focalShiftX
     val cy = h * spec.focalShiftY
+    val primaryRadius = (maxOf(w, h) * 0.72f).coerceAtLeast(1f)
+    val secondaryRadius = (maxOf(w, h) * 0.55f).coerceAtLeast(1f)
 
     // Ambient radial spotlight unique to each card
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(accent.copy(alpha = 0.28f), Color.Transparent),
             center = Offset(cx, cy),
-            radius = maxOf(w, h) * 0.72f
+            radius = primaryRadius
         ),
-        radius = maxOf(w, h) * 0.72f,
+        radius = primaryRadius,
         center = Offset(cx, cy)
     )
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(secondary.copy(alpha = 0.16f), Color.Transparent),
             center = Offset(w - cx * 0.7f, h * 0.85f),
-            radius = maxOf(w, h) * 0.55f
+            radius = secondaryRadius
         ),
-        radius = maxOf(w, h) * 0.55f,
+        radius = secondaryRadius,
         center = Offset(w - cx * 0.7f, h * 0.85f)
     )
 

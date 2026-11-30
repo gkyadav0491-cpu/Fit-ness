@@ -11,6 +11,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import java.util.Calendar
 import java.util.Locale
 
@@ -67,9 +68,11 @@ private fun parseBatteryIntent(intent: Intent?): DeviceBatteryState {
  */
 @Composable
 fun rememberDeviceBatteryState(): State<DeviceBatteryState> {
-    val context = LocalContext.current
-    val state = remember {
-        val initialIntent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+    val context = LocalContext.current.applicationContext
+    val state = remember(context) {
+        val initialIntent = runCatching {
+            context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        }.getOrNull()
         mutableStateOf(parseBatteryIntent(initialIntent))
     }
 
@@ -79,7 +82,14 @@ fun rememberDeviceBatteryState(): State<DeviceBatteryState> {
                 state.value = parseBatteryIntent(intent)
             }
         }
-        val sticky = context.registerReceiver(receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val sticky = runCatching {
+            ContextCompat.registerReceiver(
+                context,
+                receiver,
+                IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+        }.getOrNull()
         if (sticky != null) {
             state.value = parseBatteryIntent(sticky)
         }
