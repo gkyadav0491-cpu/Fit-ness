@@ -81,7 +81,7 @@ data class NexusStrings(
 )
 
 val EnglishStrings = NexusStrings(
-    appTitle = "NEXUS FITNESS AI",
+    appTitle = "fit ness",
     navHome = "Home",
     navDashboard = "Dashboard",
     navCoach = "AI Coach",
@@ -102,7 +102,7 @@ val EnglishStrings = NexusStrings(
     skipCheckIn = "Skip check-in",
     restRecommendationNote = "Rest is progress. Enjoy a full rest day or optional 5-min breathing reset.",
     safetyBannerText = "General wellness & movement education only — not medical advice. Stop immediately if anything causes pain.",
-    aiCoachTitle = "NEXUS AI COACH",
+    aiCoachTitle = "fit ness AI Coach",
     aiCoachPlaceholder = "Ask about yoga, beginner workouts, recovery, or app tips...",
     send = "Send",
     retry = "Retry",
@@ -159,7 +159,7 @@ val EnglishStrings = NexusStrings(
 )
 
 val HindiStrings = NexusStrings(
-    appTitle = "नेक्सस फिटनेस AI",
+    appTitle = "fit ness",
     navHome = "होम",
     navDashboard = "डैशबोर्ड",
     navCoach = "AI कोच",
@@ -180,7 +180,7 @@ val HindiStrings = NexusStrings(
     skipCheckIn = "चेक-इन छोड़ें",
     restRecommendationNote = "आराम भी प्रगति है। पूरा विश्राम लें या वैकल्पिक 5 मिनट श्वास अभ्यास करें।",
     safetyBannerText = "यह केवल सामान्य वेलनेस जानकारी है, चिकित्सकीय सलाह नहीं। किसी भी दर्द पर तुरंत रुकें।",
-    aiCoachTitle = "नेक्सस AI कोच",
+    aiCoachTitle = "fit ness AI कोच",
     aiCoachPlaceholder = "योग, शुरुआती व्यायाम, रिकवरी या ऐप मदद के बारे में पूछें...",
     send = "भेजें",
     retry = "पुनः प्रयास",

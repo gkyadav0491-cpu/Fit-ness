@@ -23,6 +23,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Nexus Fitness AI"
+rootProject.name = "fit ness"
 
 include(":app")

@@ -714,4 +714,38 @@ class NexusLogicTest {
         assertEquals(1, tasks.size)
         assertEquals(85, repo.updateTaskStatus("local_user", tasks.first(), "completed", 60).getOrNull())
     }
+
+    @Test
+    fun `chat history sanitizer produces strictly alternating user and model pairs`() {
+        val messyHistory = listOf(
+            com.example.data.ChatTurn(isUser = false, text = "Orphan model message"),
+            com.example.data.ChatTurn(isUser = true, text = "Failed prompt 1"),
+            com.example.data.ChatTurn(isUser = true, text = "Retried prompt 1"),
+            com.example.data.ChatTurn(isUser = false, text = "Helpful reply 1"),
+            com.example.data.ChatTurn(isUser = false, text = "Duplicate model turn"),
+            com.example.data.ChatTurn(isUser = true, text = "   "),
+            com.example.data.ChatTurn(isUser = true, text = "Prompt 2"),
+            com.example.data.ChatTurn(isUser = false, text = "Reply 2"),
+            com.example.data.ChatTurn(isUser = true, text = "Dangling failed prompt 3")
+        )
+
+        val cleaned = com.example.data.sanitizeChatHistory(messyHistory, maxPairs = 4)
+        assertEquals(4, cleaned.size)
+        assertTrue(cleaned[0].isUser)
+        assertEquals("Retried prompt 1", cleaned[0].text)
+        assertFalse(cleaned[1].isUser)
+        assertEquals("Helpful reply 1", cleaned[1].text)
+        assertTrue(cleaned[2].isUser)
+        assertEquals("Prompt 2", cleaned[2].text)
+        assertFalse(cleaned[3].isUser)
+        assertEquals("Reply 2", cleaned[3].text)
+
+        // Ensure maxPairs keeps only complete latest pairs starting with user
+        val capped = com.example.data.sanitizeChatHistory(messyHistory, maxPairs = 1)
+        assertEquals(2, capped.size)
+        assertTrue(capped[0].isUser)
+        assertEquals("Prompt 2", capped[0].text)
+        assertFalse(capped[1].isUser)
+        assertEquals("Reply 2", capped[1].text)
+    }
 }

@@ -39,6 +39,7 @@ import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -190,6 +191,9 @@ class NexusViewModel(
 
     private val _chatError = MutableStateFlow<String?>(null)
     val chatError: StateFlow<String?> = _chatError.asStateFlow()
+
+    private val _lastFailedPrompt = MutableStateFlow<String?>(null)
+    val lastFailedPrompt: StateFlow<String?> = _lastFailedPrompt.asStateFlow()
 
     private val _smartRecState = MutableStateFlow<AiUiState<AiWorkoutRecommendation>>(AiUiState.Idle)
     val smartRecState: StateFlow<AiUiState<AiWorkoutRecommendation>> = _smartRecState.asStateFlow()
@@ -826,12 +830,17 @@ class NexusViewModel(
     // AI MODULES A–G (REAL GEMINI VIA FIREBASE AI LOGIC)
     // =========================================================================
 
-    fun sendCoachMessage(mode: String, message: String) {
+    fun sendCoachMessage(mode: String, message: String, isRetry: Boolean = false) {
         val trimmed = message.trim()
         if (trimmed.isBlank() || _chatLoading.value) return
         viewModelScope.launch {
-            val prior = _chatHistory.value
-            _chatHistory.value = prior + ChatTurn(isUser = true, text = trimmed)
+            val current = _chatHistory.value
+            val reusingLastUserTurn = isRetry &&
+                current.lastOrNull()?.let { it.isUser && it.text == trimmed } == true
+            val prior = if (reusingLastUserTurn) current.dropLast(1) else current
+            if (!reusingLastUserTurn) {
+                _chatHistory.value = current + ChatTurn(isUser = true, text = trimmed, mode = mode)
+            }
             _chatLoading.value = true
             _chatError.value = null
             _chatStreamingText.value = ""
@@ -841,13 +850,20 @@ class NexusViewModel(
                     finalReply = partial
                     _chatStreamingText.value = partial
                 }
-                _chatHistory.value = _chatHistory.value + ChatTurn(isUser = false, text = finalReply)
+                _chatHistory.value = _chatHistory.value + ChatTurn(isUser = false, text = finalReply, mode = mode)
                 _chatStreamingText.value = null
+                _lastFailedPrompt.value = null
+            } catch (e: TimeoutCancellationException) {
+                Log.e(VM_TAG, "AI Coach timed out", e)
+                _chatStreamingText.value = null
+                _lastFailedPrompt.value = trimmed
+                _chatError.value = "AI Coach took too long to respond. Please check your connection and tap Retry."
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 Log.e(VM_TAG, "AI Coach error", e)
                 _chatStreamingText.value = null
+                _lastFailedPrompt.value = trimmed
                 _chatError.value = safeUserError("Couldn't reach AI Coach right now. Please tap Retry.", e)
             } finally {
                 _chatLoading.value = false
@@ -855,25 +871,41 @@ class NexusViewModel(
         }
     }
 
+    fun retryLastCoachMessage(mode: String) {
+        val prompt = _lastFailedPrompt.value
+            ?: _chatHistory.value.lastOrNull { it.isUser }?.text
+            ?: return
+        sendCoachMessage(mode = mode, message = prompt, isRetry = true)
+    }
+
     fun clearChatHistory() {
         _chatHistory.value = emptyList()
         _chatError.value = null
         _chatStreamingText.value = null
+        _lastFailedPrompt.value = null
     }
 
     fun requestSmartWorkout(requestedMode: String, availableMin: Int) {
         viewModelScope.launch {
             _smartRecState.value = AiUiState.Loading
-            val res = aiService.generateSmartRecommendation(
-                profile = profile.value,
-                requestedMode = requestedMode,
-                availableMinutes = availableMin,
-                recentSessionTitles = sessions.value.map { it.title }
-            )
-            _smartRecState.value = res.fold(
-                onSuccess = { AiUiState.Success(it) },
-                onFailure = { AiUiState.Error(safeUserError("Couldn't generate a recommendation right now. Please retry.", it)) }
-            )
+            try {
+                val res = aiService.generateSmartRecommendation(
+                    profile = profile.value,
+                    requestedMode = requestedMode,
+                    availableMinutes = availableMin,
+                    recentSessionTitles = sessions.value.map { it.title }
+                )
+                _smartRecState.value = res.fold(
+                    onSuccess = { AiUiState.Success(it) },
+                    onFailure = { AiUiState.Error(safeUserError("Couldn't generate a recommendation right now. Please retry.", it)) }
+                )
+            } catch (e: TimeoutCancellationException) {
+                _smartRecState.value = AiUiState.Error("Request timed out. Please check your connection and retry.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                _smartRecState.value = AiUiState.Error(safeUserError("Couldn't generate a recommendation right now. Please retry.", e))
+            }
         }
     }
 
@@ -881,11 +913,19 @@ class NexusViewModel(
         if (naturalPrompt.isBlank()) return
         viewModelScope.launch {
             _routineDraftState.value = AiUiState.Loading
-            val res = aiService.generateRoutineDraft(naturalPrompt, profile.value)
-            _routineDraftState.value = res.fold(
-                onSuccess = { AiUiState.Success(it) },
-                onFailure = { AiUiState.Error(safeUserError("Couldn't draft your routine right now. Please retry.", it)) }
-            )
+            try {
+                val res = aiService.generateRoutineDraft(naturalPrompt, profile.value)
+                _routineDraftState.value = res.fold(
+                    onSuccess = { AiUiState.Success(it) },
+                    onFailure = { AiUiState.Error(safeUserError("Couldn't draft your routine right now. Please retry.", it)) }
+                )
+            } catch (e: TimeoutCancellationException) {
+                _routineDraftState.value = AiUiState.Error("Request timed out. Please check your connection and retry.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                _routineDraftState.value = AiUiState.Error(safeUserError("Couldn't draft your routine right now. Please retry.", e))
+            }
         }
     }
 
@@ -941,6 +981,16 @@ class NexusViewModel(
                     _aiQuestsError.value = msg
                     _statusBanner.value = msg
                 }
+            } catch (e: TimeoutCancellationException) {
+                val msg = "Daily Quest generation timed out. Please check your connection and retry."
+                _aiQuestsError.value = msg
+                _statusBanner.value = msg
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                val msg = safeUserError("Couldn't generate Daily Quests right now. Please retry.", e)
+                _aiQuestsError.value = msg
+                _statusBanner.value = msg
             } finally {
                 _aiTasksLoading.value = false
             }
@@ -993,6 +1043,16 @@ class NexusViewModel(
                     _aiQuestsError.value = msg
                     _statusBanner.value = msg
                 }
+            } catch (e: TimeoutCancellationException) {
+                val msg = "Quest reroll timed out. Please check your connection and retry."
+                _aiQuestsError.value = msg
+                _statusBanner.value = msg
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                val msg = safeUserError("Couldn't reroll this quest right now. Please retry.", e)
+                _aiQuestsError.value = msg
+                _statusBanner.value = msg
             } finally {
                 _rerollingQuestId.value = null
             }
@@ -1002,32 +1062,50 @@ class NexusViewModel(
     fun requestProgressInsights() {
         viewModelScope.launch {
             _insightsState.value = AiUiState.Loading
-            val res = aiService.generateProgressInsights(profile.value, sessions.value, routines.value)
-            _insightsState.value = res.fold(
-                onSuccess = { AiUiState.Success(it) },
-                onFailure = { AiUiState.Error(safeUserError("Couldn't generate progress insights right now. Please retry.", it)) }
-            )
+            try {
+                val res = aiService.generateProgressInsights(profile.value, sessions.value, routines.value)
+                _insightsState.value = res.fold(
+                    onSuccess = { AiUiState.Success(it) },
+                    onFailure = { AiUiState.Error(safeUserError("Couldn't generate progress insights right now. Please retry.", it)) }
+                )
+            } catch (e: TimeoutCancellationException) {
+                _insightsState.value = AiUiState.Error("Request timed out. Please check your connection and retry.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                _insightsState.value = AiUiState.Error(safeUserError("Couldn't generate progress insights right now. Please retry.", e))
+            }
         }
     }
 
     fun requestLifeUpgradePlan(pillar: String, userGoal: String, dailyMinutes: Int) {
         viewModelScope.launch {
             _lifeUpgradeState.value = AiUiState.Loading
-            val res = aiService.generateLifeUpgradePlan(
-                pillar = pillar,
-                userGoal = userGoal,
-                dailyMinutes = dailyMinutes,
-                profile = profile.value
-            )
-            res.onSuccess { plan ->
-                _lifeUpgradeState.value = AiUiState.Success(plan)
-                _savedLifePlan.value = plan
-                if (appContext != null) {
-                    OfflineLifePlanCache.savePlan(appContext, plan)
+            try {
+                val res = aiService.generateLifeUpgradePlan(
+                    pillar = pillar,
+                    userGoal = userGoal,
+                    dailyMinutes = dailyMinutes,
+                    profile = profile.value
+                )
+                res.onSuccess { plan ->
+                    _lifeUpgradeState.value = AiUiState.Success(plan)
+                    _savedLifePlan.value = plan
+                    if (appContext != null) {
+                        OfflineLifePlanCache.savePlan(appContext, plan)
+                    }
+                }.onFailure { err ->
+                    _lifeUpgradeState.value = AiUiState.Error(
+                        safeUserError("Couldn't generate your Life Blueprint right now. Please retry.", err)
+                    )
                 }
-            }.onFailure { err ->
+            } catch (e: TimeoutCancellationException) {
+                _lifeUpgradeState.value = AiUiState.Error("Request timed out. Please check your connection and retry.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
                 _lifeUpgradeState.value = AiUiState.Error(
-                    safeUserError("Couldn't generate your Life Blueprint right now. Please retry.", err)
+                    safeUserError("Couldn't generate your Life Blueprint right now. Please retry.", e)
                 )
             }
         }

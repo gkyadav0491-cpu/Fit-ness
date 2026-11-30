@@ -11,11 +11,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -41,6 +45,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -54,6 +59,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.example.data.AiLifeUpgradePlan
 import com.example.data.LocalIsOnline
@@ -87,15 +93,15 @@ fun AiCoachScreen(
     val streamingText by viewModel.chatStreamingText.collectAsState()
     val chatLoading by viewModel.chatLoading.collectAsState()
     val chatError by viewModel.chatError.collectAsState()
+    val lastFailedPrompt by viewModel.lastFailedPrompt.collectAsState()
     val smartRecState by viewModel.smartRecState.collectAsState()
     val lifeUpgradeState by viewModel.lifeUpgradeState.collectAsState()
     val savedLifePlan by viewModel.savedLifePlan.collectAsState()
 
-    // 0 = Real AI Life Upgrade Blueprint, 1 = Streaming AI Chat, 2 = Smart Workout Recommender
+    // 0 = Streaming AI Chat, 1 = Real AI Life Upgrade Blueprint, 2 = Smart Workout Recommender
     var selectedTab by remember { mutableIntStateOf(0) }
-    var activeChatMode by remember { mutableStateOf("life") } // life, coach, yoga, help
+    var activeChatMode by remember { mutableStateOf("coach") } // coach, life, yoga, help
     var promptInput by remember { mutableStateOf("") }
-    var lastFailedPrompt by remember { mutableStateOf("") }
     var recMode by remember { mutableStateOf("yoga") }
     var recMinutes by remember { mutableFloatStateOf(profile.preferredDurationMin.toFloat().coerceIn(5f, 45f)) }
 
@@ -111,9 +117,9 @@ fun AiCoachScreen(
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             EditorialSectionHeader(
                 eyebrow = "AI COACH • ${profile.language.uppercase()}",
-                title = "NEXUS LIFE & FITNESS AI",
+                title = "FIT NESS AI COACH",
                 action = {
-                    if (selectedTab == 1 && history.isNotEmpty()) {
+                    if (selectedTab == 0 && history.isNotEmpty()) {
                         IconButton(onClick = { viewModel.clearChatHistory() }) {
                             Icon(Icons.Default.DeleteOutline, contentDescription = "Clear conversation")
                         }
@@ -126,14 +132,14 @@ fun AiCoachScreen(
             Tab(
                 selected = selectedTab == 0,
                 onClick = { selectedTab = 0 },
-                text = { Text("LIFE AI") },
-                modifier = Modifier.testTag("tab_life_ai")
+                text = { Text("AI CHAT") },
+                modifier = Modifier.testTag("tab_ai_chat")
             )
             Tab(
                 selected = selectedTab == 1,
                 onClick = { selectedTab = 1 },
-                text = { Text("AI CHAT") },
-                modifier = Modifier.testTag("tab_ai_chat")
+                text = { Text("LIFE AI") },
+                modifier = Modifier.testTag("tab_life_ai")
             )
             Tab(
                 selected = selectedTab == 2,
@@ -164,7 +170,7 @@ fun AiCoachScreen(
                 ) {
                     Icon(Icons.Default.CloudOff, contentDescription = null, tint = NexusHotRed, modifier = Modifier.size(18.dp))
                     Text(
-                        text = "Offline Mode active: Live Gemini generation needs internet. Your saved AI Life Blueprint and all 10 Anime Life Templates & Workouts remain available offline.",
+                        text = "Offline Mode active: Live AI Coach needs internet. Your saved AI Life Blueprint and all 69 Workout & Anime Templates remain available offline.",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -172,7 +178,7 @@ fun AiCoachScreen(
         }
 
         when (selectedTab) {
-            0 -> {
+            1 -> {
                 // REAL GEMINI 3.8 FLASH LIFE IMPROVEMENT BLUEPRINT GENERATOR
                 val pillars = listOf(
                     "Focus & Study",
@@ -200,7 +206,7 @@ fun AiCoachScreen(
                             NexusTypography.Headline(text = "UPGRADE YOUR DAILY LIFE")
                             Spacer(Modifier.height(6.dp))
                             NexusTypography.Body(
-                                text = "Tell NEXUS AI what area of your real life you want to improve and get a custom 24-hour blueprint (morning anchor, focus rule, movement reset, sleep ritual) saved for anytime access.",
+                                text = "Tell fit ness AI what area of your real life you want to improve and get a custom 24-hour blueprint (morning anchor, focus rule, movement reset, sleep ritual) saved for anytime access.",
                                 small = true
                             )
                             Spacer(Modifier.height(10.dp))
@@ -340,11 +346,12 @@ fun AiCoachScreen(
                 }
             }
 
-            1 -> {
-                // STREAMING AI CHAT (LIFE MENTOR + FITNESS COACH + YOGA + HELP)
+            0 -> {
+                // STREAMING AI CHAT (FITNESS COACH + LIFE MENTOR + YOGA + HELP)
+                val chatListState = rememberLazyListState()
                 val chatModes = listOf(
-                    "life" to "Life Mentor",
                     "coach" to "Fitness",
+                    "life" to "Life Mentor",
                     "yoga" to "Yoga",
                     "help" to "App Help"
                 )
@@ -362,21 +369,38 @@ fun AiCoachScreen(
                     )
                     "help" -> listOf(
                         "How does Offline Mode sync my workouts and tasks?",
-                        "How do Anime Life Templates and Diet plans work?",
+                        "How do the 69 Workout & Anime Templates and Diet plans work?",
                         "How do XP, ranks, and character evolution work?"
                     )
                     else -> listOf(
                         "Give me a 10-minute beginner warm-up with no jumping",
+                        "Build a quick home full-body workout for today",
                         "Is it okay to take two rest days this week?",
                         "Explain gentle recovery stretches in simple Hindi"
                     )
                 }
 
+                LaunchedEffect(history.size, streamingText?.length, chatError) {
+                    val lastIdx = chatListState.layoutInfo.totalItemsCount - 1
+                    if (lastIdx >= 0) {
+                        chatListState.animateScrollToItem(lastIdx)
+                    }
+                }
+
+                val submitPrompt: () -> Unit = {
+                    val msg = promptInput.trim()
+                    if (msg.isNotBlank() && !chatLoading) {
+                        promptInput = ""
+                        viewModel.sendCoachMessage(activeChatMode, msg)
+                    }
+                }
+
                 LazyColumn(
+                    state = chatListState,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth(),
-                    contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 36.dp),
+                    contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     item {
@@ -397,7 +421,7 @@ fun AiCoachScreen(
 
                     item { SafetyCharterNotice() }
 
-                    if (history.isEmpty() && streamingText == null) {
+                    if (history.none { !it.isUser } && streamingText == null) {
                         item {
                             NexusTypography.MonoLabel(
                                 text = "QUICK STARTERS // ${activeChatMode.uppercase()}",
@@ -413,7 +437,6 @@ fun AiCoachScreen(
                                         selected = false,
                                         enabled = !chatLoading,
                                         onClick = {
-                                            lastFailedPrompt = chip
                                             viewModel.sendCoachMessage(activeChatMode, chip)
                                         },
                                         label = { Text(chip, maxLines = 2) }
@@ -437,7 +460,7 @@ fun AiCoachScreen(
                         ) {
                             Column(modifier = Modifier.padding(14.dp)) {
                                 Text(
-                                    text = if (turn.isUser) profile.displayName.uppercase() else "NEXUS AI (${activeChatMode.uppercase()})",
+                                    text = if (turn.isUser) profile.displayName.uppercase() else "FIT NESS AI (${turn.mode.uppercase()})",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (turn.isUser) NexusHotRed else NexusGold
                                 )
@@ -456,7 +479,7 @@ fun AiCoachScreen(
                                 border = BorderStroke(1.5.dp, NexusGold)
                             ) {
                                 Column(modifier = Modifier.padding(14.dp)) {
-                                    Text("NEXUS AI • STREAMING", style = MaterialTheme.typography.labelSmall, color = NexusGold)
+                                    Text("FIT NESS AI • REPLYING", style = MaterialTheme.typography.labelSmall, color = NexusGold)
                                     Spacer(Modifier.height(4.dp))
                                     Text(streamingText!!.ifBlank { strings.loadingAi }, style = MaterialTheme.typography.bodyMedium)
                                 }
@@ -474,12 +497,23 @@ fun AiCoachScreen(
                             ) {
                                 Column(modifier = Modifier.padding(14.dp)) {
                                     Text(chatError!!, style = MaterialTheme.typography.bodySmall)
-                                    if (lastFailedPrompt.isNotBlank()) {
+                                    if (!lastFailedPrompt.isNullOrBlank()) {
                                         Spacer(Modifier.height(8.dp))
-                                        OutlinedButton(onClick = { viewModel.sendCoachMessage(activeChatMode, lastFailedPrompt) }) {
-                                            Icon(Icons.Default.Refresh, contentDescription = null)
-                                            Spacer(Modifier.width(6.dp))
-                                            Text(strings.retry)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            OutlinedButton(
+                                                onClick = { viewModel.retryLastCoachMessage(activeChatMode) },
+                                                enabled = !chatLoading
+                                            ) {
+                                                Icon(Icons.Default.Refresh, contentDescription = null)
+                                                Spacer(Modifier.width(6.dp))
+                                                Text(strings.retry)
+                                            }
+                                            OutlinedButton(
+                                                onClick = { viewModel.clearChatHistory() },
+                                                enabled = !chatLoading
+                                            ) {
+                                                Text("Clear")
+                                            }
                                         }
                                     }
                                 }
@@ -488,8 +522,9 @@ fun AiCoachScreen(
                     }
                 }
 
-                // Input Row
+                // Input Row with IME padding so Android keyboard never hides the composer
                 Surface(
+                    modifier = Modifier.imePadding(),
                     tonalElevation = 0.dp,
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
@@ -511,6 +546,8 @@ fun AiCoachScreen(
                                 )
                             },
                             enabled = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                            keyboardActions = KeyboardActions(onSend = { submitPrompt() }),
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("ai_coach_input"),
@@ -518,14 +555,7 @@ fun AiCoachScreen(
                         )
                         Spacer(Modifier.width(8.dp))
                         Button(
-                            onClick = {
-                                val msg = promptInput.trim()
-                                if (msg.isNotBlank()) {
-                                    lastFailedPrompt = msg
-                                    promptInput = ""
-                                    viewModel.sendCoachMessage(activeChatMode, msg)
-                                }
-                            },
+                            onClick = submitPrompt,
                             enabled = !chatLoading && promptInput.isNotBlank(),
                             shape = RectangleShape,
                             modifier = Modifier

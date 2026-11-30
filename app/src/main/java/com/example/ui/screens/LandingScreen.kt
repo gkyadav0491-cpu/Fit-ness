@@ -387,7 +387,7 @@ fun LandingScreen(
                     .clipToBounds()
             ) {
                 val heroWidthDp = maxWidth
-                val brandChars = "NEXUS FITNESS".length
+                val brandChars = "FIT NESS".length
                 val computedPosterSp = min(
                     86f,
                     ((heroWidthDp.value * 0.90f) / (brandChars * 0.46f)).coerceAtLeast(38f)
@@ -438,8 +438,8 @@ fun LandingScreen(
                         Spacer(Modifier.height(6.dp))
                         Text(
                             text = buildAnnotatedString {
-                                withStyle(SpanStyle(color = NexusOffWhite)) { append("NEXUS ") }
-                                withStyle(SpanStyle(color = NexusHotRed)) { append("FITNESS") }
+                                withStyle(SpanStyle(color = NexusOffWhite)) { append("FIT ") }
+                                withStyle(SpanStyle(color = NexusHotRed)) { append("NESS") }
                             },
                             style = TextStyle(
                                 fontFamily = AntonFontFamily,
@@ -1393,7 +1393,7 @@ fun AuthScreen(
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Default.SelfImprovement,
-                        contentDescription = "Nexus Fitness AI emblem",
+                        contentDescription = "fit ness emblem",
                         tint = NexusHotRed,
                         modifier = Modifier.size(36.dp)
                     )

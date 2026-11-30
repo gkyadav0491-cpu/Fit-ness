@@ -60,8 +60,32 @@ data class AiDailyQuestDraft(
 
 data class ChatTurn(
     val isUser: Boolean,
-    val text: String
+    val text: String,
+    val mode: String = "life"
 )
+
+/**
+ * Sanitizes conversation history into strictly alternating (user, model) completed pairs
+ * so Gemini `startChat(history = ...)` never fails with HTTP 400 role-alternation errors
+ * after a failed/retried turn or history truncation.
+ */
+internal fun sanitizeChatHistory(history: List<ChatTurn>, maxPairs: Int = 4): List<ChatTurn> {
+    val pairs = mutableListOf<Pair<ChatTurn, ChatTurn>>()
+    var pendingUser: ChatTurn? = null
+    for (turn in history) {
+        val cleanText = turn.text.trim()
+        if (cleanText.isEmpty()) continue
+        val cleaned = turn.copy(text = cleanText)
+        if (cleaned.isUser) {
+            // Keep the latest user prompt waiting for a model reply
+            pendingUser = cleaned
+        } else if (pendingUser != null) {
+            pairs.add(pendingUser to cleaned)
+            pendingUser = null
+        }
+    }
+    return pairs.takeLast(maxPairs.coerceAtLeast(1)).flatMap { listOf(it.first, it.second) }
+}
 
 data class AiLifeUpgradePlan(
     val pillar: String,
@@ -101,10 +125,10 @@ data class AiDailyWorkoutPlan(
 class NexusAiService {
 
     private val safetySystemPreamble = """
-        You are NEXUS Life & Wellness AI Mentor inside the NEXUS Fitness AI personal growth & anime RPG app.
-        Your mission is to genuinely help the user improve their real daily life — including morning & night routines, study/work deep focus, overcoming procrastination, time management, energy, posture, mindful movement, sleep hygiene, confidence, and calm emotional resilience.
+        You are the fit ness AI Coach & Personal Growth Mentor inside the fit ness wellness & anime RPG app.
+        Your mission is to genuinely help the user improve their real daily life — including workouts, form guidance, yoga, recovery, morning & night routines, study/work deep focus, overcoming procrastination, time management, energy, posture, sleep hygiene, confidence, and calm emotional resilience.
         MANDATORY SAFETY & TONE RULES:
-        - Appropriate for teenagers and general audiences; practical, actionable, encouraging, calm, clear, and concrete (avoid generic fluff — give real step-by-step habits they can start today).
+        - Appropriate for teenagers and general audiences; practical, actionable, encouraging, calm, clear, and concrete (avoid generic fluff — give real step-by-step plans they can start today).
         - Treat rest and recovery as healthy and normal, never as failure. Never push exercising through pain.
         - NO calorie restriction, NO weight-loss pressure, NO body shaming, NO appearance comparison, NO extreme challenges, NO supplements/PEDs.
         - NEVER diagnose medical or psychiatric conditions or give medical treatment claims. If a user asks about injury, persistent pain, illness, severe mental health distress, or medical concerns, clearly recommend consulting a qualified healthcare professional or trusted adult.
@@ -133,8 +157,8 @@ class NexusAiService {
 
     /**
      * Executes a structured or text Gemini call on the primary model (`gemini-3.8-flash`),
-     * falling back once to `gemini-3.5-flash-lite` if the primary model fails due to model
-     * availability, rate limit, or transient server error. Never returns mock data.
+     * falling back once to `gemini-3.5-flash-lite` if the primary model times out or fails due to
+     * model availability, rate limit, or transient server error. Never returns mock data.
      */
     private suspend fun generateWithFallback(
         primary: GenerativeModel,
@@ -145,6 +169,11 @@ class NexusAiService {
             withTimeout(TIMEOUT_MS) {
                 primary.generateContent(prompt)
             }
+        } catch (primaryTimeout: TimeoutCancellationException) {
+            Log.w(AI_TAG, "Primary model ($PRIMARY_MODEL_NAME) timed out, retrying with $FALLBACK_MODEL_NAME")
+            withTimeout(TIMEOUT_MS) {
+                fallback.generateContent(prompt)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (primaryErr: Exception) {
@@ -153,6 +182,9 @@ class NexusAiService {
                 withTimeout(TIMEOUT_MS) {
                     fallback.generateContent(prompt)
                 }
+            } catch (fallbackTimeout: TimeoutCancellationException) {
+                Log.e(AI_TAG, "Fallback model ($FALLBACK_MODEL_NAME) also timed out", fallbackTimeout)
+                throw fallbackTimeout
             } catch (e: CancellationException) {
                 throw e
             } catch (fallbackErr: Exception) {
@@ -174,24 +206,46 @@ class NexusAiService {
         return JSONObject(payload)
     }
 
-    private fun formatAiError(action: String, e: Exception): Exception {
-        val msg = e.localizedMessage?.trim().orEmpty()
-        Log.e(AI_TAG, "$action internal error: $msg", e)
+    private fun formatAiError(action: String, e: Throwable): Exception {
+        val causeChain = generateSequence<Throwable>(e) { it.cause }
+            .take(6)
+            .map { "${it.javaClass.simpleName}: ${it.message.orEmpty()}" }
+            .joinToString(" | ")
+        Log.e(AI_TAG, "$action internal error: $causeChain", e)
         val friendly = when {
-            msg.contains("FirebaseApp", ignoreCase = true) ||
-                msg.contains("not initialized", ignoreCase = true) ->
+            causeChain.contains("FirebaseApp", ignoreCase = true) ||
+                causeChain.contains("not initialized", ignoreCase = true) ->
                 "AI Coach requires cloud services to be enabled in this build. All workouts, templates, diet plans, and tracking remain available."
-            msg.contains("Unable to resolve host", ignoreCase = true) ||
-                msg.contains("Failed to connect", ignoreCase = true) ||
-                msg.contains("UnknownHost", ignoreCase = true) ||
-                msg.contains("Network", ignoreCase = true) ->
-                "Couldn't reach the AI coach right now. Please check your internet connection and tap Retry."
-            msg.contains("timed out", ignoreCase = true) || msg.contains("timeout", ignoreCase = true) ->
-                "The request took too long to respond. Please tap Retry."
-            msg.contains("quota", ignoreCase = true) || msg.contains("RESOURCE_EXHAUSTED", ignoreCase = true) || msg.contains("429") ->
-                "AI coach is busy right now. Please wait a moment and tap Retry."
+            causeChain.contains("AppCheck", ignoreCase = true) ||
+                causeChain.contains("App Check", ignoreCase = true) ||
+                causeChain.contains("attestation", ignoreCase = true) ||
+                causeChain.contains("recaptcha", ignoreCase = true) ||
+                causeChain.contains("403") ||
+                causeChain.contains("PERMISSION_DENIED", ignoreCase = true) ->
+                "App verification could not complete for AI Coach. Make sure Google Play Services is active, pause any VPN or ad-blocker blocking Google services, and tap Retry."
+            causeChain.contains("Unable to resolve host", ignoreCase = true) ||
+                causeChain.contains("Failed to connect", ignoreCase = true) ||
+                causeChain.contains("UnknownHost", ignoreCase = true) ||
+                causeChain.contains("ConnectException", ignoreCase = true) ||
+                causeChain.contains("Socket", ignoreCase = true) ||
+                causeChain.contains("Network", ignoreCase = true) ->
+                "Couldn't reach AI Coach right now. Please check your internet connection or VPN and tap Retry."
+            e is TimeoutCancellationException ||
+                causeChain.contains("timed out", ignoreCase = true) ||
+                causeChain.contains("timeout", ignoreCase = true) ->
+                "AI Coach took too long to respond. Please check your connection and tap Retry."
+            causeChain.contains("quota", ignoreCase = true) ||
+                causeChain.contains("RESOURCE_EXHAUSTED", ignoreCase = true) ||
+                causeChain.contains("429") ->
+                "AI Coach is busy right now. Please wait a few seconds and tap Retry."
+            causeChain.contains("ResponseStopped", ignoreCase = true) ||
+                causeChain.contains("SAFETY", ignoreCase = true) ->
+                "I couldn't respond to that exact wording. Please rephrase your fitness or wellness question and try again."
+            causeChain.contains("INVALID_ARGUMENT", ignoreCase = true) ||
+                causeChain.contains("400") ->
+                "Couldn't process that conversation turn. Tap Clear and ask again."
             else ->
-                "Couldn't complete your request right now. Please check your connection and tap Retry."
+                "Couldn't reach AI Coach right now. Please check your connection and tap Retry."
         }
         return Exception(friendly)
     }
@@ -361,17 +415,20 @@ class NexusAiService {
             when (mode) {
                 "life" -> append("Act as a real-life personal growth mentor. Give concrete, compassionate, step-by-step advice to improve daily discipline, study/work focus, overcoming procrastination, sleep rhythm, calm confidence, and healthy habits. Keep it crisp and actionable today. ")
                 "yoga" -> append("Focus on gentle beginner yoga, mobility, balance, breath awareness, and include a reminder to stop on discomfort. ")
-                "help" -> append("Explain NEXUS Fitness AI features clearly: Offline Mode & Local Sync, Real Gemini Life AI, 10 Anime Templates with Full Life Stories, Balanced Diet Plans, Training Library, Custom Routine Builder, Weekly Planner, Optional Daily Tasks, 3D Companions, Desktop Mode, and Settings. ")
+                "help" -> append("Explain fit ness app features clearly: Offline Mode & Local Sync, AI Coach & Life Blueprint, 69 Workout & Anime Training Templates (including Solo Leveling, Toji, Baki, Goku, Yoga, Calisthenics & Recovery), Balanced Home-Cooked Diet Plans, Custom Routine Builder, Weekly Planner, AI Daily Quests, 3D Companions, Body Metrics, Progress History, and Settings. ")
             }
             append(langInstruction)
         }
 
-        val chatHistory = history.takeLast(8).map { turn ->
+        val chatHistory = sanitizeChatHistory(history, maxPairs = 4).map { turn ->
             content(if (turn.isUser) "user" else "model") { text(turn.text) }
         }
         val combinedPrompt = "[$contextLine]\nUser question: $userPrompt"
 
         val sb = StringBuilder()
+        var lastError: Throwable? = null
+
+        // Attempt 1: Streaming on primary model (gemini-3.8-flash)
         try {
             val chat = coachModel.startChat(history = chatHistory)
             withTimeout(TIMEOUT_MS) {
@@ -383,11 +440,19 @@ class NexusAiService {
                     }
                 }
             }
+        } catch (e: TimeoutCancellationException) {
+            lastError = e
+            Log.w(AI_TAG, "Streaming primary model timed out, trying fallback model.")
         } catch (e: CancellationException) {
             throw e
-        } catch (primaryErr: Exception) {
+        } catch (primaryErr: Throwable) {
             if (sb.isNotBlank()) throw formatAiError("AI Coach", primaryErr)
+            lastError = primaryErr
             Log.w(AI_TAG, "Streaming chat primary model failed, retrying with $FALLBACK_MODEL_NAME: ${primaryErr.message}")
+        }
+
+        // Attempt 2: Streaming on fallback model (gemini-3.5-flash-lite) if no tokens arrived yet
+        if (sb.isBlank()) {
             try {
                 val fallbackChat = coachFallbackModel.startChat(history = chatHistory)
                 withTimeout(TIMEOUT_MS) {
@@ -399,15 +464,44 @@ class NexusAiService {
                         }
                     }
                 }
+            } catch (e: TimeoutCancellationException) {
+                lastError = e
+                Log.w(AI_TAG, "Streaming fallback model timed out, trying non-streaming fallback.")
             } catch (e: CancellationException) {
                 throw e
-            } catch (fallbackErr: Exception) {
-                Log.e(AI_TAG, "Streaming chat fallback model failed", fallbackErr)
-                throw formatAiError("AI Coach", fallbackErr)
+            } catch (fallbackErr: Throwable) {
+                if (sb.isNotBlank()) throw formatAiError("AI Coach", fallbackErr)
+                lastError = fallbackErr
+                Log.w(AI_TAG, "Streaming fallback failed, trying non-streaming fallback: ${fallbackErr.message}")
             }
         }
+
+        // Attempt 3: Non-streaming unary sendMessage on fallback model (rescues networks/VPNs that drop SSE streams)
         if (sb.isBlank()) {
-            throw IllegalStateException("Gemini returned an empty response. Please retry.")
+            try {
+                val unaryChat = coachFallbackModel.startChat(history = chatHistory)
+                val response = withTimeout(TIMEOUT_MS) {
+                    unaryChat.sendMessage(combinedPrompt)
+                }
+                val text = response.text?.trim().orEmpty()
+                if (text.isNotEmpty()) {
+                    sb.append(text)
+                    emit(sb.toString())
+                }
+            } catch (e: TimeoutCancellationException) {
+                throw formatAiError("AI Coach", e)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (unaryErr: Throwable) {
+                throw formatAiError("AI Coach", unaryErr)
+            }
+        }
+
+        if (sb.isBlank()) {
+            if (lastError != null) {
+                throw formatAiError("AI Coach", lastError)
+            }
+            throw Exception("AI Coach returned an empty response. Please tap Retry.")
         }
     }
 
