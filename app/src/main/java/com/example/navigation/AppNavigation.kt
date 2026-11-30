@@ -85,6 +85,7 @@ import com.example.data.OfflineNetworkMonitor
 import com.example.data.attemptAutoSignIn
 import com.example.data.authStateFlow
 import com.example.data.configureFirestoreOfflinePersistence
+import com.example.data.getFirebaseAuthOrNull
 import com.example.data.signOutUser
 import com.example.i18n.LocalStrings
 import com.example.i18n.stringsFor
@@ -117,8 +118,6 @@ import com.example.ui.theme.NexusFitnessTheme
 import com.example.ui.theme.NexusHotRed
 import com.example.ui.theme.NexusTheme
 import com.example.viewmodel.NexusViewModel
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.launch
 
@@ -213,21 +212,64 @@ data class PrimaryNavItem(
  */
 @Composable
 fun AppNavigation() {
-    val auth = Firebase.auth
-    val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
     val context = LocalContext.current
+    val firebaseAuth = remember(context) { getFirebaseAuthOrNull(context) }
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
+    val credentialManager = remember(context) {
+        runCatching { CredentialManager.create(context) }.getOrNull()
+    }
 
     val layoutMode by DesktopPreferences.layoutModeFlow(context)
         .collectAsStateWithLifecycle(initialValue = DisplayLayoutMode.AUTO)
     val isOnline by remember(context) { OfflineNetworkMonitor.observeIsOnline(context) }
         .collectAsStateWithLifecycle(initialValue = OfflineNetworkMonitor.isOnlineNow(context))
 
+    // Standalone APK builds without google-services.json do not have a default FirebaseApp.
+    // Launch directly into full local mode instead of crashing on Firebase.auth.
+    if (firebaseAuth == null) {
+        CompositionLocalProvider(LocalIsOnline provides isOnline) {
+            key("local_standalone_user") {
+                val viewModel: NexusViewModel = viewModel(
+                    key = "local_standalone_user",
+                    factory = viewModelFactory {
+                        initializer {
+                            val app = checkNotNull(this[APPLICATION_KEY])
+                            NexusViewModel(
+                                repository = NexusRepository(
+                                    db = null,
+                                    auth = null,
+                                    isOnlineProvider = { OfflineNetworkMonitor.isOnlineNow(app) },
+                                    localContext = app
+                                ),
+                                aiService = NexusAiService(),
+                                currentUserId = "local_standalone_user",
+                                defaultDisplayName = "Athlete",
+                                appContext = app
+                            )
+                        }
+                    }
+                )
+                AuthenticatedAppNavigation(
+                    viewModel = viewModel,
+                    layoutMode = layoutMode,
+                    isOnline = isOnline,
+                    onChangeLayoutMode = { newMode ->
+                        scope.launch { DesktopPreferences.setLayoutMode(context, newMode) }
+                    },
+                    onSignOut = {}
+                )
+            }
+        }
+        return
+    }
+
+    val currentUser by firebaseAuth.authStateFlow()
+        .collectAsStateWithLifecycle(initialValue = firebaseAuth.currentUser)
+
     var unauthDestination by remember { mutableStateOf(AppDestination.Home.route) }
 
     LaunchedEffect(Unit) {
-        if (OfflineNetworkMonitor.isOnlineNow(context)) {
+        if (credentialManager != null && OfflineNetworkMonitor.isOnlineNow(context)) {
             attemptAutoSignIn(
                 context = context,
                 credentialManager = credentialManager,
@@ -281,12 +323,14 @@ fun AppNavigation() {
                         initializer {
                             val app = checkNotNull(this[APPLICATION_KEY])
                             val dbId = app.getString(R.string.firestore_database_id)
-                            val db = FirebaseFirestore.getInstance(dbId)
-                            configureFirestoreOfflinePersistence(db)
+                            val db = runCatching { FirebaseFirestore.getInstance(dbId) }.getOrNull()
+                            db?.let { configureFirestoreOfflinePersistence(it) }
                             NexusViewModel(
                                 repository = NexusRepository(
                                     db = db,
-                                    isOnlineProvider = { OfflineNetworkMonitor.isOnlineNow(app) }
+                                    auth = firebaseAuth,
+                                    isOnlineProvider = { OfflineNetworkMonitor.isOnlineNow(app) },
+                                    localContext = app
                                 ),
                                 aiService = NexusAiService(),
                                 currentUserId = user.uid,

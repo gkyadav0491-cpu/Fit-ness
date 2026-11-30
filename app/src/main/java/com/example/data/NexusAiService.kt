@@ -178,6 +178,9 @@ class NexusAiService {
         val msg = e.localizedMessage?.trim().orEmpty()
         Log.e(AI_TAG, "$action internal error: $msg", e)
         val friendly = when {
+            msg.contains("FirebaseApp", ignoreCase = true) ||
+                msg.contains("not initialized", ignoreCase = true) ->
+                "AI Coach requires cloud services to be enabled in this build. All workouts, templates, diet plans, and tracking remain available."
             msg.contains("Unable to resolve host", ignoreCase = true) ||
                 msg.contains("Failed to connect", ignoreCase = true) ||
                 msg.contains("UnknownHost", ignoreCase = true) ||

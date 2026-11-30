@@ -26,23 +26,36 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 class NexusRepository(
-    private val db: FirebaseFirestore,
-    private val auth: FirebaseAuth = Firebase.auth,
-    private val isOnlineProvider: () -> Boolean = { true }
+    private val db: FirebaseFirestore?,
+    private val auth: FirebaseAuth? = runCatching { Firebase.auth }.getOrNull(),
+    private val isOnlineProvider: () -> Boolean = { true },
+    localContext: Context? = null
 ) {
+    private val localStore: LocalStandaloneStore? =
+        if (db == null) LocalStandaloneStore(localContext) else null
+
     init {
-        configureFirestoreOfflinePersistence(db)
+        db?.let { configureFirestoreOfflinePersistence(it) }
     }
 
     constructor(context: Context) : this(
-        db = FirebaseFirestore.getInstance(
-            context.applicationContext.getString(R.string.firestore_database_id)
-        ),
-        isOnlineProvider = { OfflineNetworkMonitor.isOnlineNow(context.applicationContext) }
+        db = if (isFirebaseAvailable(context.applicationContext)) {
+            runCatching {
+                FirebaseFirestore.getInstance(
+                    context.applicationContext.getString(R.string.firestore_database_id)
+                )
+            }.getOrNull()
+        } else null,
+        auth = getFirebaseAuthOrNull(context.applicationContext),
+        isOnlineProvider = { OfflineNetworkMonitor.isOnlineNow(context.applicationContext) },
+        localContext = context.applicationContext
     )
 
     val isCurrentlyOnline: Boolean
         get() = isOnlineProvider()
+
+    val isCloudBacked: Boolean
+        get() = db != null
 
     /**
      * When online, awaits server ack (with a short safety timeout so flaky networks never freeze UI).
@@ -57,31 +70,38 @@ class NexusRepository(
         }
     }
 
+    private fun requireDb(): FirebaseFirestore =
+        db ?: throw IllegalStateException("Cloud database is not configured in this build.")
+
     private fun requireUserId(): String =
-        auth.currentUser?.uid
+        auth?.currentUser?.uid
             ?: throw IllegalStateException("User must be signed in with Google before accessing Firestore.")
 
-    private fun userDoc(uid: String) = db.collection("users").document(uid)
+    private fun userDoc(uid: String) = requireDb().collection("users").document(uid)
 
     // =========================================================================
     // PROFILE
     // =========================================================================
 
-    fun observeProfile(userId: String): Flow<UserProfile?> = flow {
-        val path = "users/$userId"
-        emitAll(
-            userDoc(userId)
-                .snapshots()
-                .map { snap ->
-                    if (snap.exists()) {
-                        snap.toObject(UserProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
-                    } else null
-                }
-                .catch { error -> logFlowError(error, OperationType.GET, path, userId); throw error }
-        )
+    fun observeProfile(userId: String): Flow<UserProfile?> {
+        localStore?.let { return it.observeProfile() }
+        return flow {
+            val path = "users/$userId"
+            emitAll(
+                userDoc(userId)
+                    .snapshots()
+                    .map { snap ->
+                        if (snap.exists()) {
+                            snap.toObject(UserProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                        } else null
+                    }
+                    .catch { error -> logFlowError(error, OperationType.GET, path, userId); throw error }
+            )
+        }
     }
 
     suspend fun ensureProfileInitialized(userId: String, defaultName: String): Result<Unit> {
+        localStore?.let { return it.ensureProfileInitialized(userId, defaultName) }
         val path = "users/$userId"
         return try {
             val uid = requireUserId()
@@ -132,6 +152,7 @@ class NexusRepository(
     }
 
     suspend fun updateProfileFields(userId: String, updates: Map<String, Any?>): Result<Unit> {
+        localStore?.let { return it.updateProfileFields(userId, updates) }
         val path = "users/$userId"
         return try {
             val uid = requireUserId()
@@ -152,15 +173,18 @@ class NexusRepository(
     // SESSIONS & XP PROGRESSION
     // =========================================================================
 
-    fun observeSessions(userId: String): Flow<List<CompletedSession>> = flow {
-        val path = "users/$userId/sessions"
-        emitAll(
-            userDoc(userId).collection("sessions")
-                .orderBy("completedAt", Query.Direction.DESCENDING)
-                .snapshots()
-                .map { it.toObjects(CompletedSession::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
-                .catch { error -> logFlowError(error, OperationType.LIST, path, userId); throw error }
-        )
+    fun observeSessions(userId: String): Flow<List<CompletedSession>> {
+        localStore?.let { return it.observeSessions() }
+        return flow {
+            val path = "users/$userId/sessions"
+            emitAll(
+                userDoc(userId).collection("sessions")
+                    .orderBy("completedAt", Query.Direction.DESCENDING)
+                    .snapshots()
+                    .map { it.toObjects(CompletedSession::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+                    .catch { error -> logFlowError(error, OperationType.LIST, path, userId); throw error }
+            )
+        }
     }
 
     suspend fun logCompletedSession(
@@ -173,8 +197,20 @@ class NexusRepository(
         currentTotalXp: Int,
         currentCompletedCount: Int
     ): Result<Int> {
+        localStore?.let {
+            return it.logCompletedSession(
+                title = title,
+                category = category,
+                durationMin = durationMin,
+                xpAwarded = xpAwarded,
+                notes = notes,
+                currentTotalXp = currentTotalXp,
+                currentCompletedCount = currentCompletedCount
+            )
+        }
         val path = "users/$userId/sessions"
         return try {
+            val firestore = requireDb()
             val uid = requireUserId()
             check(uid == userId)
             val safeTitle = title.trim().ifBlank { "Movement Session" }.take(100)
@@ -187,7 +223,7 @@ class NexusRepository(
 
             val sessionRef = userDoc(userId).collection("sessions").document()
             val progressRef = userDoc(userId).collection("progress").document()
-            val batch = db.batch()
+            val batch = firestore.batch()
             batch.set(
                 sessionRef,
                 mapOf(
@@ -230,6 +266,7 @@ class NexusRepository(
     }
 
     suspend fun updateSessionNotes(userId: String, sessionId: String, notes: String): Result<Unit> {
+        localStore?.let { return it.updateSessionNotes(sessionId, notes) }
         val path = "users/$userId/sessions/$sessionId"
         return try {
             val uid = requireUserId()
@@ -250,6 +287,7 @@ class NexusRepository(
     }
 
     suspend fun deleteSession(userId: String, sessionId: String): Result<Unit> {
+        localStore?.let { return it.deleteSession(sessionId) }
         val path = "users/$userId/sessions/$sessionId"
         return try {
             val uid = requireUserId()
@@ -268,15 +306,18 @@ class NexusRepository(
     // CUSTOM ROUTINES
     // =========================================================================
 
-    fun observeRoutines(userId: String): Flow<List<CustomRoutine>> = flow {
-        val path = "users/$userId/routines"
-        emitAll(
-            userDoc(userId).collection("routines")
-                .orderBy("updatedAt", Query.Direction.DESCENDING)
-                .snapshots()
-                .map { it.toObjects(CustomRoutine::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
-                .catch { error -> logFlowError(error, OperationType.LIST, path, userId); throw error }
-        )
+    fun observeRoutines(userId: String): Flow<List<CustomRoutine>> {
+        localStore?.let { return it.observeRoutines() }
+        return flow {
+            val path = "users/$userId/routines"
+            emitAll(
+                userDoc(userId).collection("routines")
+                    .orderBy("updatedAt", Query.Direction.DESCENDING)
+                    .snapshots()
+                    .map { it.toObjects(CustomRoutine::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+                    .catch { error -> logFlowError(error, OperationType.LIST, path, userId); throw error }
+            )
+        }
     }
 
     suspend fun saveRoutine(
@@ -287,6 +328,7 @@ class NexusRepository(
         preferredDays: List<String>,
         aiGenerated: Boolean
     ): Result<Unit> {
+        localStore?.let { return it.saveRoutine(title, description, steps, preferredDays, aiGenerated) }
         val path = "users/$userId/routines"
         return try {
             val uid = requireUserId()
@@ -331,6 +373,7 @@ class NexusRepository(
         steps: List<RoutineStep>,
         preferredDays: List<String>
     ): Result<Unit> {
+        localStore?.let { return it.updateRoutine(routineId, title, description, steps, preferredDays) }
         val path = "users/$userId/routines/$routineId"
         return try {
             val uid = requireUserId()
@@ -362,6 +405,7 @@ class NexusRepository(
     }
 
     suspend fun deleteRoutine(userId: String, routineId: String): Result<Unit> {
+        localStore?.let { return it.deleteRoutine(routineId) }
         val path = "users/$userId/routines/$routineId"
         return try {
             val uid = requireUserId()
@@ -380,14 +424,17 @@ class NexusRepository(
     // WEEKLY PLANNER
     // =========================================================================
 
-    fun observeWeeklyPlan(userId: String): Flow<List<WeeklyPlanItem>> = flow {
-        val path = "users/$userId/planner"
-        emitAll(
-            userDoc(userId).collection("planner")
-                .snapshots()
-                .map { it.toObjects(WeeklyPlanItem::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
-                .catch { error -> logFlowError(error, OperationType.LIST, path, userId); throw error }
-        )
+    fun observeWeeklyPlan(userId: String): Flow<List<WeeklyPlanItem>> {
+        localStore?.let { return it.observeWeeklyPlan() }
+        return flow {
+            val path = "users/$userId/planner"
+            emitAll(
+                userDoc(userId).collection("planner")
+                    .snapshots()
+                    .map { it.toObjects(WeeklyPlanItem::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+                    .catch { error -> logFlowError(error, OperationType.LIST, path, userId); throw error }
+            )
+        }
     }
 
     suspend fun addWeeklyPlanItem(
@@ -398,6 +445,7 @@ class NexusRepository(
         durationMin: Int,
         restDay: Boolean
     ): Result<Unit> {
+        localStore?.let { return it.addWeeklyPlanItem(dayOfWeek, title, category, durationMin, restDay) }
         val path = "users/$userId/planner"
         return try {
             val uid = requireUserId()
@@ -431,6 +479,7 @@ class NexusRepository(
         dayOfWeek: String,
         completed: Boolean
     ): Result<Unit> {
+        localStore?.let { return it.updateWeeklyPlanItem(planId, dayOfWeek, completed) }
         val path = "users/$userId/planner/$planId"
         return try {
             val uid = requireUserId()
@@ -452,6 +501,7 @@ class NexusRepository(
     }
 
     suspend fun deleteWeeklyPlanItem(userId: String, planId: String): Result<Unit> {
+        localStore?.let { return it.deleteWeeklyPlanItem(planId) }
         val path = "users/$userId/planner/$planId"
         return try {
             val uid = requireUserId()
@@ -470,15 +520,18 @@ class NexusRepository(
     // DAILY TASKS
     // =========================================================================
 
-    fun observeDailyTasks(userId: String): Flow<List<DailyTask>> = flow {
-        val path = "users/$userId/tasks"
-        emitAll(
-            userDoc(userId).collection("tasks")
-                .orderBy("createdAt", Query.Direction.DESCENDING)
-                .snapshots()
-                .map { it.toObjects(DailyTask::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
-                .catch { error -> logFlowError(error, OperationType.LIST, path, userId); throw error }
-        )
+    fun observeDailyTasks(userId: String): Flow<List<DailyTask>> {
+        localStore?.let { return it.observeDailyTasks() }
+        return flow {
+            val path = "users/$userId/tasks"
+            emitAll(
+                userDoc(userId).collection("tasks")
+                    .orderBy("createdAt", Query.Direction.DESCENDING)
+                    .snapshots()
+                    .map { it.toObjects(DailyTask::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+                    .catch { error -> logFlowError(error, OperationType.LIST, path, userId); throw error }
+            )
+        }
     }
 
     suspend fun addDailyTask(
@@ -490,6 +543,7 @@ class NexusRepository(
         xpReward: Int,
         dateKey: String
     ): Result<Unit> {
+        localStore?.let { return it.addDailyTask(title, description, category, estimatedMin, xpReward, dateKey) }
         val path = "users/$userId/tasks"
         return try {
             val uid = requireUserId()
@@ -523,8 +577,10 @@ class NexusRepository(
         newStatus: String,
         currentTotalXp: Int
     ): Result<Int> {
+        localStore?.let { return it.updateTaskStatus(task, newStatus, currentTotalXp) }
         val path = "users/$userId/tasks/${task.id}"
         return try {
+            val firestore = requireDb()
             val uid = requireUserId()
             check(uid == userId && task.id.isNotBlank())
             val taskRef = userDoc(userId).collection("tasks").document(task.id)
@@ -532,7 +588,7 @@ class NexusRepository(
                 val newTotalXp = (currentTotalXp + task.xpReward).coerceAtMost(10_000_000)
                 val newRank = RankSystem.rankForXp(newTotalXp).name
                 val progressRef = userDoc(userId).collection("progress").document()
-                val batch = db.batch()
+                val batch = firestore.batch()
                 batch.update(
                     taskRef,
                     mapOf("status" to "completed", "updatedAt" to FieldValue.serverTimestamp())
@@ -569,6 +625,7 @@ class NexusRepository(
     }
 
     suspend fun deleteDailyTask(userId: String, taskId: String): Result<Unit> {
+        localStore?.let { return it.deleteDailyTask(taskId) }
         val path = "users/$userId/tasks/$taskId"
         return try {
             val uid = requireUserId()
@@ -587,17 +644,21 @@ class NexusRepository(
     // ANIME RPG CHARACTERS
     // =========================================================================
 
-    fun observeCharacters(userId: String): Flow<List<CharacterProgress>> = flow {
-        val path = "users/$userId/characters"
-        emitAll(
-            userDoc(userId).collection("characters")
-                .snapshots()
-                .map { it.toObjects(CharacterProgress::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
-                .catch { error -> logFlowError(error, OperationType.LIST, path, userId); throw error }
-        )
+    fun observeCharacters(userId: String): Flow<List<CharacterProgress>> {
+        localStore?.let { return it.observeCharacters() }
+        return flow {
+            val path = "users/$userId/characters"
+            emitAll(
+                userDoc(userId).collection("characters")
+                    .snapshots()
+                    .map { it.toObjects(CharacterProgress::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+                    .catch { error -> logFlowError(error, OperationType.LIST, path, userId); throw error }
+            )
+        }
     }
 
     private suspend fun ensureStarterCharacters(userId: String) {
+        val firestore = db ?: return
         val col = userDoc(userId).collection("characters")
         val snap = if (isOnlineProvider()) {
             withTimeoutOrNull(4_000L) { col.get().await() }
@@ -606,7 +667,7 @@ class NexusRepository(
             runCatching { col.get(Source.CACHE).await() }.getOrNull()
         } ?: return
         val existing = snap.documents.map { it.id }.toSet()
-        val batch = db.batch()
+        val batch = firestore.batch()
         var writes = 0
         CharacterCatalog.characters.forEach { spec ->
             if (spec.key !in existing) {
@@ -628,6 +689,7 @@ class NexusRepository(
     }
 
     private suspend fun unlockEligibleCharacters(userId: String, totalXp: Int) {
+        val firestore = db ?: return
         val col = userDoc(userId).collection("characters")
         val snap = if (isOnlineProvider()) {
             withTimeoutOrNull(4_000L) { col.get().await() }
@@ -636,7 +698,7 @@ class NexusRepository(
             runCatching { col.get(Source.CACHE).await() }.getOrNull()
         } ?: return
         val snaps = snap.toObjects(CharacterProgress::class.java)
-        val batch = db.batch()
+        val batch = firestore.batch()
         var updates = 0
         snaps.forEach { charState ->
             val spec = CharacterCatalog.byKey(charState.characterKey)
@@ -652,8 +714,10 @@ class NexusRepository(
     }
 
     suspend fun selectCharacter(userId: String, characterKey: String): Result<Unit> {
+        localStore?.let { return it.selectCharacter(characterKey) }
         val path = "users/$userId/characters/$characterKey"
         return try {
+            val firestore = requireDb()
             val uid = requireUserId()
             check(uid == userId)
             val col = userDoc(userId).collection("characters")
@@ -663,7 +727,7 @@ class NexusRepository(
             } else {
                 runCatching { col.get(Source.CACHE).await() }.getOrNull()
             })?.documents.orEmpty()
-            val batch = db.batch()
+            val batch = firestore.batch()
             docs.forEach { doc ->
                 batch.update(
                     doc.reference,
@@ -689,6 +753,7 @@ class NexusRepository(
     }
 
     suspend fun evolveCharacter(userId: String, characterKey: String, nextStage: Int): Result<Unit> {
+        localStore?.let { return it.evolveCharacter(characterKey, nextStage) }
         val path = "users/$userId/characters/$characterKey"
         return try {
             val uid = requireUserId()
@@ -714,30 +779,36 @@ class NexusRepository(
     // PROGRESS LEDGER
     // =========================================================================
 
-    fun observeProgress(userId: String): Flow<List<ProgressRecord>> = flow {
-        val path = "users/$userId/progress"
-        emitAll(
-            userDoc(userId).collection("progress")
-                .orderBy("createdAt", Query.Direction.DESCENDING)
-                .snapshots()
-                .map { it.toObjects(ProgressRecord::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
-                .catch { error -> logFlowError(error, OperationType.LIST, path, userId); throw error }
-        )
+    fun observeProgress(userId: String): Flow<List<ProgressRecord>> {
+        localStore?.let { return it.observeProgress() }
+        return flow {
+            val path = "users/$userId/progress"
+            emitAll(
+                userDoc(userId).collection("progress")
+                    .orderBy("createdAt", Query.Direction.DESCENDING)
+                    .snapshots()
+                    .map { it.toObjects(ProgressRecord::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+                    .catch { error -> logFlowError(error, OperationType.LIST, path, userId); throw error }
+            )
+        }
     }
 
     // =========================================================================
     // BODY METRICS (WEIGHT & BMI LOGS)
     // =========================================================================
 
-    fun observeBodyMetrics(userId: String): Flow<List<BodyMetricEntry>> = flow {
-        val path = "users/$userId/body_metrics"
-        emitAll(
-            userDoc(userId).collection("body_metrics")
-                .orderBy("recordedAt", Query.Direction.DESCENDING)
-                .snapshots()
-                .map { it.toObjects(BodyMetricEntry::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
-                .catch { error -> logFlowError(error, OperationType.LIST, path, userId); throw error }
-        )
+    fun observeBodyMetrics(userId: String): Flow<List<BodyMetricEntry>> {
+        localStore?.let { return it.observeBodyMetrics() }
+        return flow {
+            val path = "users/$userId/body_metrics"
+            emitAll(
+                userDoc(userId).collection("body_metrics")
+                    .orderBy("recordedAt", Query.Direction.DESCENDING)
+                    .snapshots()
+                    .map { it.toObjects(BodyMetricEntry::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+                    .catch { error -> logFlowError(error, OperationType.LIST, path, userId); throw error }
+            )
+        }
     }
 
     suspend fun addBodyMetric(
@@ -747,8 +818,10 @@ class NexusRepository(
         dateKey: String,
         note: String
     ): Result<Double> {
+        localStore?.let { return it.addBodyMetric(weightKg, heightCm, dateKey, note) }
         val path = "users/$userId/body_metrics"
         return try {
+            val firestore = requireDb()
             val uid = requireUserId()
             check(uid == userId) { "Refusing cross-user body metric write." }
             val safeWeight = (weightKg.coerceIn(25.0, 350.0) * 10.0).roundToInt() / 10.0
@@ -759,7 +832,7 @@ class NexusRepository(
             val safeNote = note.trim().take(140)
 
             val entryRef = userDoc(userId).collection("body_metrics").document()
-            val batch = db.batch()
+            val batch = firestore.batch()
             batch.set(
                 entryRef,
                 mapOf(
@@ -790,6 +863,7 @@ class NexusRepository(
     }
 
     suspend fun deleteBodyMetric(userId: String, entryId: String): Result<Unit> {
+        localStore?.let { return it.deleteBodyMetric(entryId) }
         val path = "users/$userId/body_metrics/$entryId"
         return try {
             val uid = requireUserId()
@@ -809,36 +883,45 @@ class NexusRepository(
     // =========================================================================
 
     suspend fun checkIsAdmin(userId: String): Boolean {
-        val user = auth.currentUser ?: return false
+        val firestore = db ?: return false
+        val user = auth?.currentUser ?: return false
         if (user.email == "gkyadav0491@gmail.com" && user.isEmailVerified) return true
         if (!isOnlineProvider()) return false
         return try {
-            withTimeoutOrNull(3_000L) { db.collection("admins").document(userId).get().await() }?.exists() == true
+            withTimeoutOrNull(3_000L) { firestore.collection("admins").document(userId).get().await() }?.exists() == true
         } catch (_: Exception) {
             false
         }
     }
 
-    fun observeUserSupportRequests(userId: String): Flow<List<SupportRequest>> = flow {
-        val path = "support_requests"
-        emitAll(
-            db.collection("support_requests")
-                .whereEqualTo("userId", userId)
-                .snapshots()
-                .map { it.toObjects(SupportRequest::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
-                .catch { error -> logFlowError(error, OperationType.LIST, path, userId); throw error }
-        )
+    fun observeUserSupportRequests(userId: String): Flow<List<SupportRequest>> {
+        localStore?.let { return it.observeSupportRequests() }
+        return flow {
+            val firestore = requireDb()
+            val path = "support_requests"
+            emitAll(
+                firestore.collection("support_requests")
+                    .whereEqualTo("userId", userId)
+                    .snapshots()
+                    .map { it.toObjects(SupportRequest::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+                    .catch { error -> logFlowError(error, OperationType.LIST, path, userId); throw error }
+            )
+        }
     }
 
-    fun observeAllSupportRequests(userId: String): Flow<List<SupportRequest>> = flow {
-        val path = "support_requests"
-        emitAll(
-            db.collection("support_requests")
-                .orderBy("createdAt", Query.Direction.DESCENDING)
-                .snapshots()
-                .map { it.toObjects(SupportRequest::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
-                .catch { error -> logFlowError(error, OperationType.LIST, path, userId); throw error }
-        )
+    fun observeAllSupportRequests(userId: String): Flow<List<SupportRequest>> {
+        localStore?.let { return it.observeSupportRequests() }
+        return flow {
+            val firestore = requireDb()
+            val path = "support_requests"
+            emitAll(
+                firestore.collection("support_requests")
+                    .orderBy("createdAt", Query.Direction.DESCENDING)
+                    .snapshots()
+                    .map { it.toObjects(SupportRequest::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+                    .catch { error -> logFlowError(error, OperationType.LIST, path, userId); throw error }
+            )
+        }
     }
 
     suspend fun submitSupportRequest(
@@ -847,12 +930,14 @@ class NexusRepository(
         message: String,
         category: String
     ): Result<Unit> {
+        localStore?.let { return it.submitSupportRequest(userId, subject, message, category) }
         val path = "support_requests"
         return try {
+            val firestore = requireDb()
             val uid = requireUserId()
             check(uid == userId)
             val safeCat = if (category in listOf("support", "report", "feedback")) category else "support"
-            db.collection("support_requests").document().set(
+            firestore.collection("support_requests").document().set(
                 mapOf(
                     "userId" to userId,
                     "subject" to subject.trim().ifBlank { "App Inquiry" }.take(120),
@@ -873,10 +958,12 @@ class NexusRepository(
     }
 
     suspend fun resolveSupportRequest(requestId: String): Result<Unit> {
+        if (localStore != null) return Result.success(Unit)
         val path = "support_requests/$requestId"
         return try {
+            val firestore = requireDb()
             requireUserId()
-            db.collection("support_requests").document(requestId).update(
+            firestore.collection("support_requests").document(requestId).update(
                 mapOf(
                     "status" to "resolved",
                     "updatedAt" to FieldValue.serverTimestamp()
@@ -891,19 +978,23 @@ class NexusRepository(
         }
     }
 
-    fun observeGlobalConfig(userId: String): Flow<AppConfig> = flow {
-        val path = "app_config/global"
-        emitAll(
-            db.collection("app_config").document("global")
-                .snapshots()
-                .map { snap ->
-                    if (snap.exists()) {
-                        snap.toObject(AppConfig::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
-                            ?: AppConfig()
-                    } else AppConfig()
-                }
-                .catch { error -> logFlowError(error, OperationType.GET, path, userId); emit(AppConfig()) }
-        )
+    fun observeGlobalConfig(userId: String): Flow<AppConfig> {
+        localStore?.let { return it.observeGlobalConfig() }
+        return flow {
+            val firestore = requireDb()
+            val path = "app_config/global"
+            emitAll(
+                firestore.collection("app_config").document("global")
+                    .snapshots()
+                    .map { snap ->
+                        if (snap.exists()) {
+                            snap.toObject(AppConfig::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                                ?: AppConfig()
+                        } else AppConfig()
+                    }
+                    .catch { error -> logFlowError(error, OperationType.GET, path, userId); emit(AppConfig()) }
+            )
+        }
     }
 
     suspend fun updateGlobalConfig(
@@ -911,10 +1002,12 @@ class NexusRepository(
         characterViewer3dEnabled: Boolean,
         featuredBannerNote: String
     ): Result<Unit> {
+        if (localStore != null) return Result.success(Unit)
         val path = "app_config/global"
         return try {
+            val firestore = requireDb()
             requireUserId()
-            db.collection("app_config").document("global").set(
+            firestore.collection("app_config").document("global").set(
                 mapOf(
                     "aiCoachEnabled" to aiCoachEnabled,
                     "characterViewer3dEnabled" to characterViewer3dEnabled,
@@ -935,23 +1028,27 @@ class NexusRepository(
     // GLOBAL LEADERBOARD & LIVE PLAYER COMMUNITY CHAT
     // =========================================================================
 
-    fun observeLeaderboard(userId: String): Flow<List<LeaderboardEntry>> = flow {
-        val path = "leaderboard"
-        emitAll(
-            db.collection("leaderboard")
-                .whereEqualTo("publicEntry", true)
-                .limit(100)
-                .snapshots()
-                .map { snap ->
-                    snap.toObjects(LeaderboardEntry::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
-                        .sortedWith(
-                            compareByDescending<LeaderboardEntry> { it.totalXp }
-                                .thenByDescending { it.completedSessionsCount }
-                                .thenByDescending { it.kudosCount }
-                        )
-                }
-                .catch { error -> logFlowError(error, OperationType.LIST, path, userId); throw error }
-        )
+    fun observeLeaderboard(userId: String): Flow<List<LeaderboardEntry>> {
+        localStore?.let { return it.observeLeaderboard() }
+        return flow {
+            val firestore = requireDb()
+            val path = "leaderboard"
+            emitAll(
+                firestore.collection("leaderboard")
+                    .whereEqualTo("publicEntry", true)
+                    .limit(100)
+                    .snapshots()
+                    .map { snap ->
+                        snap.toObjects(LeaderboardEntry::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                            .sortedWith(
+                                compareByDescending<LeaderboardEntry> { it.totalXp }
+                                    .thenByDescending { it.completedSessionsCount }
+                                    .thenByDescending { it.kudosCount }
+                            )
+                    }
+                    .catch { error -> logFlowError(error, OperationType.LIST, path, userId); throw error }
+            )
+        }
     }
 
     suspend fun syncLeaderboardEntry(
@@ -961,11 +1058,13 @@ class NexusRepository(
         totalXp: Int,
         completedSessionsCount: Int
     ): Result<Unit> {
+        if (localStore != null) return Result.success(Unit)
         val path = "leaderboard/$userId"
         return try {
+            val firestore = requireDb()
             val uid = requireUserId()
             check(uid == userId) { "Refusing cross-user leaderboard sync." }
-            val ref = db.collection("leaderboard").document(userId)
+            val ref = firestore.collection("leaderboard").document(userId)
             val safeName = displayName.trim().ifBlank { "Traveler" }.take(50)
             val safeAvatar = avatarKey.trim().ifBlank { "kuro" }.take(40)
             val safeXp = totalXp.coerceIn(0, 10_000_000)
@@ -1016,13 +1115,17 @@ class NexusRepository(
     }
 
     suspend fun sendLeaderboardKudos(targetUserId: String): Result<Unit> {
+        if (localStore != null) {
+            return Result.failure(IllegalStateException("Community leaderboard requires cloud sync."))
+        }
         val path = "leaderboard/$targetUserId"
         return try {
+            val firestore = requireDb()
             val uid = requireUserId()
             if (uid == targetUserId) {
                 return Result.failure(IllegalArgumentException("You can send kudos to fellow players."))
             }
-            db.collection("leaderboard").document(targetUserId).update(
+            firestore.collection("leaderboard").document(targetUserId).update(
                 mapOf(
                     "kudosCount" to FieldValue.increment(1L),
                     "updatedAt" to FieldValue.serverTimestamp()
@@ -1037,20 +1140,24 @@ class NexusRepository(
         }
     }
 
-    fun observeCommunityMessages(channel: String, userId: String): Flow<List<CommunityMessage>> = flow {
+    fun observeCommunityMessages(channel: String, userId: String): Flow<List<CommunityMessage>> {
         val safeChannel = if (channel in listOf("general", "workouts", "habits", "partners")) channel else "general"
-        val path = "community_messages"
-        emitAll(
-            db.collection("community_messages")
-                .whereEqualTo("channel", safeChannel)
-                .limit(80)
-                .snapshots()
-                .map { snap ->
-                    snap.toObjects(CommunityMessage::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
-                        .sortedBy { it.createdAt?.toDate()?.time ?: Long.MAX_VALUE }
-                }
-                .catch { error -> logFlowError(error, OperationType.LIST, path, userId); throw error }
-        )
+        localStore?.let { return it.observeCommunityMessages(safeChannel) }
+        return flow {
+            val firestore = requireDb()
+            val path = "community_messages"
+            emitAll(
+                firestore.collection("community_messages")
+                    .whereEqualTo("channel", safeChannel)
+                    .limit(80)
+                    .snapshots()
+                    .map { snap ->
+                        snap.toObjects(CommunityMessage::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                            .sortedBy { it.createdAt?.toDate()?.time ?: Long.MAX_VALUE }
+                    }
+                    .catch { error -> logFlowError(error, OperationType.LIST, path, userId); throw error }
+            )
+        }
     }
 
     suspend fun sendCommunityMessage(
@@ -1061,8 +1168,12 @@ class NexusRepository(
         channel: String,
         text: String
     ): Result<Unit> {
+        if (localStore != null) {
+            return Result.failure(IllegalStateException("Community chat requires cloud sync."))
+        }
         val path = "community_messages"
         return try {
+            val firestore = requireDb()
             val uid = requireUserId()
             check(uid == userId) { "Refusing cross-user community post." }
             val safeChannel = if (channel in listOf("general", "workouts", "habits", "partners")) channel else "general"
@@ -1070,7 +1181,7 @@ class NexusRepository(
             if (cleanText.isBlank()) {
                 return Result.failure(IllegalArgumentException("Message cannot be empty."))
             }
-            db.collection("community_messages").document().set(
+            firestore.collection("community_messages").document().set(
                 mapOf(
                     "userId" to userId,
                     "displayName" to displayName.trim().ifBlank { "Traveler" }.take(50),
@@ -1093,10 +1204,14 @@ class NexusRepository(
     }
 
     suspend fun cheerCommunityMessage(messageId: String): Result<Unit> {
+        if (localStore != null) {
+            return Result.failure(IllegalStateException("Community chat requires cloud sync."))
+        }
         val path = "community_messages/$messageId"
         return try {
+            val firestore = requireDb()
             requireUserId()
-            db.collection("community_messages").document(messageId).update(
+            firestore.collection("community_messages").document(messageId).update(
                 mapOf(
                     "cheersCount" to FieldValue.increment(1L),
                     "updatedAt" to FieldValue.serverTimestamp()
@@ -1112,10 +1227,12 @@ class NexusRepository(
     }
 
     suspend fun deleteCommunityMessage(messageId: String): Result<Unit> {
+        if (localStore != null) return Result.success(Unit)
         val path = "community_messages/$messageId"
         return try {
+            val firestore = requireDb()
             requireUserId()
-            db.collection("community_messages").document(messageId).delete().awaitWriteOfflineSafe()
+            firestore.collection("community_messages").document(messageId).delete().awaitWriteOfflineSafe()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -1156,8 +1273,10 @@ class NexusRepository(
     }
 
     suspend fun deleteUserAccountData(userId: String): Result<Unit> {
+        localStore?.let { return it.resetLocalData(userId) }
         val path = "users/$userId"
         return try {
+            val firestore = requireDb()
             val uid = requireUserId()
             check(uid == userId)
             val subCollections = listOf("sessions", "routines", "planner", "tasks", "characters", "progress", "body_metrics")
@@ -1165,7 +1284,7 @@ class NexusRepository(
                 val docs = userDoc(userId).collection(sub).get().await().documents
                 docs.forEach { it.reference.delete().await() }
             }
-            runCatching { db.collection("leaderboard").document(userId).delete().await() }
+            runCatching { firestore.collection("leaderboard").document(userId).delete().await() }
             userDoc(userId).delete().await()
             Result.success(Unit)
         } catch (e: CancellationException) {
@@ -1182,7 +1301,7 @@ class NexusRepository(
             .firstOrNull()
         if (firestoreError == null && error is CancellationException) return
         val ex = firestoreError ?: (error as? Exception)
-        if (ex != null && auth.currentUser?.uid == uid) {
+        if (ex != null && auth?.currentUser?.uid == uid) {
             handleFirestoreError(ex, op, path)
         }
     }

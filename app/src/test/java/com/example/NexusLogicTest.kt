@@ -11,6 +11,8 @@ import com.example.data.TrainingCategory
 import com.example.data.UserProfile
 import com.example.data.computeAchievements
 import com.example.i18n.stringsFor
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -676,5 +678,40 @@ class NexusLogicTest {
         val activeIdx = com.example.data.DailyTimetableEngine.findAutoFocusIndex(entries, 14 * 60 + 30)
         assertEquals("Afternoon Strength Circuit", entries[activeIdx].title)
         assertEquals(com.example.data.TimetableSlotStatus.IN_PROGRESS, entries[activeIdx].status)
+    }
+
+    @Test
+    fun `standalone repository operates without Firebase initialization`() = runTest {
+        val repo = com.example.data.NexusRepository(db = null, auth = null)
+        assertFalse(repo.isCloudBacked)
+
+        assertTrue(repo.ensureProfileInitialized("local_user", "Athlete").isSuccess)
+        val profile = repo.observeProfile("local_user").first()
+        assertTrue(profile != null && profile.onboardingDone)
+        assertEquals("Athlete", profile?.displayName)
+
+        assertTrue(repo.updateProfileFields("local_user", mapOf("displayName" to "Jinwoo", "darkMode" to false)).isSuccess)
+        val updated = repo.observeProfile("local_user").first()
+        assertEquals("Jinwoo", updated?.displayName)
+        assertEquals(false, updated?.darkMode)
+
+        val xpAfterSession = repo.logCompletedSession(
+            userId = "local_user",
+            title = "Shadow Sprint",
+            category = "fitness",
+            durationMin = 20,
+            xpAwarded = 60,
+            notes = "Solid pace",
+            currentTotalXp = 0,
+            currentCompletedCount = 0
+        )
+        assertEquals(60, xpAfterSession.getOrNull())
+        assertEquals(1, repo.observeSessions("local_user").first().size)
+        assertEquals(1, repo.observeProgress("local_user").first().size)
+
+        assertTrue(repo.addDailyTask("local_user", "Hydrate", "Drink water", "wellness", 5, 25, "2026-11-30").isSuccess)
+        val tasks = repo.observeDailyTasks("local_user").first()
+        assertEquals(1, tasks.size)
+        assertEquals(85, repo.updateTaskStatus("local_user", tasks.first(), "completed", 60).getOrNull())
     }
 }

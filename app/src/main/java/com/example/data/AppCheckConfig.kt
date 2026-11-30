@@ -16,10 +16,29 @@ private const val DEBUG_STORE_PREFIX = "com.google.firebase.appcheck.debug.store
 private const val DEBUG_SECRET_KEY = "com.google.firebase.appcheck.debug.DEBUG_SECRET"
 private const val RECAPTCHA_SITE_KEY_RES = "recaptcha_site_key"
 
+/**
+ * Returns true if a default FirebaseApp is initialized (or can be initialized from bundled
+ * google-services resources). Returns false cleanly for standalone APK builds without
+ * google-services.json so startup never crashes with IllegalStateException.
+ */
+fun isFirebaseAvailable(context: Context): Boolean {
+    return try {
+        if (FirebaseApp.getApps(context).isNotEmpty()) {
+            true
+        } else {
+            FirebaseApp.initializeApp(context) != null
+        }
+    } catch (e: Exception) {
+        Log.w(TAG, "Firebase is not configured in this build: ${e.message}")
+        false
+    }
+}
+
 fun configureAppCheck(context: Context, intent: Intent?) {
     try {
-        if (FirebaseApp.getApps(context).isEmpty()) {
-            FirebaseApp.initializeApp(context)
+        if (!isFirebaseAvailable(context)) {
+            Log.w(TAG, "Firebase is not configured; skipping App Check setup.")
+            return
         }
 
         if (BuildConfig.DEBUG) {
