@@ -20,11 +20,11 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
+      - name: Set up Java 21
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - name: Verify Java environment
         shell: bash
@@ -78,7 +78,7 @@ jobs:
             echo "Existing debug keystore detected; skipping generation."
           else
             if [[ ! -x "$KEYTOOL_BIN" ]]; then
-              echo "::error::keytool not found at expected Java 17 path: ${KEYTOOL_BIN}"
+              echo "::error::keytool not found at expected Java path: ${KEYTOOL_BIN}"
               exit 1
             fi
 
