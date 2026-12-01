@@ -55,6 +55,7 @@ import com.example.ui.theme.NexusHotRed
 import com.example.ui.theme.NexusInk
 import com.example.ui.theme.NexusOffWhite
 import com.example.ui.theme.NexusSage
+import com.example.ui.theme.NexusTheme
 
 /**
  * Snapshot emitted whenever the user completes a workout session, driving the
@@ -88,6 +89,7 @@ fun WorkoutCelebrationDialog(
         spec = LottieCompositionSpec.RawRes(R.raw.lottie_workout_celebration)
     )
 
+    val templateTheme = NexusTheme.templateTheme
     val animatedStreak by animateIntAsState(
         targetValue = event.currentStreakDays,
         animationSpec = tween(durationMillis = if (reducedMotion) 0 else 700),
@@ -108,10 +110,10 @@ fun WorkoutCelebrationDialog(
                 .testTag("workout_celebration_dialog"),
             shape = RectangleShape,
             color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(2.dp, NexusHotRed)
+            border = BorderStroke(2.dp, templateTheme.accent)
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                // Top Dark Loam Lottie Celebration Stage
+                // Top Character-Themed Aura + Lottie Celebration Stage
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -119,6 +121,13 @@ fun WorkoutCelebrationDialog(
                         .background(NexusDarkLoam),
                     contentAlignment = Alignment.Center
                 ) {
+                    CharacterLevelUpAuraCanvas(
+                        auraStyle = templateTheme.auraStyle,
+                        primaryAccent = templateTheme.accent,
+                        secondaryAccent = templateTheme.secondaryAccent,
+                        reducedMotion = reducedMotion,
+                        modifier = Modifier.matchParentSize()
+                    )
                     androidx.compose.runtime.key(replaySeed) {
                         val activeProgress by animateLottieCompositionAsState(
                             composition = composition,
@@ -142,11 +151,11 @@ fun WorkoutCelebrationDialog(
                             .padding(10.dp),
                         shape = RectangleShape,
                         color = NexusInk,
-                        border = BorderStroke(1.dp, NexusGold)
+                        border = BorderStroke(1.dp, templateTheme.secondaryAccent)
                     ) {
                         NexusTypography.MonoLabel(
-                            text = "SESSION LOGGED // +${event.xpAwarded} XP",
-                            color = NexusGold,
+                            text = "${templateTheme.auraName.uppercase()} // +${event.xpAwarded} XP",
+                            color = templateTheme.secondaryAccent,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
@@ -178,7 +187,7 @@ fun WorkoutCelebrationDialog(
                 ) {
                     NexusTypography.MonoLabel(
                         text = "${event.category.uppercase()} • ${event.durationMin} MIN COMPLETED",
-                        color = NexusHotRed
+                        color = templateTheme.accent
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
@@ -260,7 +269,7 @@ fun WorkoutCelebrationDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(5.dp),
-                                color = NexusHotRed,
+                                color = templateTheme.accent,
                                 trackColor = NexusOffWhite.copy(alpha = 0.2f)
                             )
                             Spacer(Modifier.height(6.dp))

@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.AiCommandPlan
 import com.example.data.AiLifeUpgradePlan
 import com.example.data.AiRoutineDraft
 import com.example.data.AiWorkoutRecommendation
@@ -12,6 +13,7 @@ import com.example.data.AppConfig
 import com.example.data.BodyMetricEntry
 import com.example.data.BodyMetricsEngine
 import com.example.data.OfflineLifePlanCache
+import com.example.data.PendingSignUpDraft
 import com.example.data.CharacterCatalog
 import com.example.data.CharacterProgress
 import com.example.data.ChatTurn
@@ -24,6 +26,7 @@ import com.example.data.LeaderboardEntry
 import com.example.data.NexusAiService
 import com.example.data.NexusRepository
 import com.example.data.ProgressRecord
+import com.example.data.ProtocolExerciseItem
 import com.example.data.RankSystem
 import com.example.data.RoutineStep
 import com.example.data.SupportRequest
@@ -33,6 +36,7 @@ import com.example.data.UserProfile
 import com.example.data.WeeklyPlanItem
 import com.example.data.WorkoutAnalyticsEngine
 import com.example.ui.components.WorkoutCelebrationEvent
+import com.example.ui.theme.templateVisualThemeFor
 import com.google.firebase.firestore.FirebaseFirestoreException
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -83,6 +87,17 @@ class NexusViewModel(
 
     private val _isAdmin = MutableStateFlow(false)
     val isAdmin: StateFlow<Boolean> = _isAdmin.asStateFlow()
+
+    private val _showLaunchQuestionnaire = MutableStateFlow(false)
+    val showLaunchQuestionnaire: StateFlow<Boolean> = _showLaunchQuestionnaire.asStateFlow()
+
+    fun openLaunchQuestionnaire() {
+        _showLaunchQuestionnaire.value = true
+    }
+
+    fun dismissLaunchQuestionnaire() {
+        _showLaunchQuestionnaire.value = false
+    }
 
     /**
      * Converts any internal exception into a clean, human-readable message without exposing
@@ -219,6 +234,18 @@ class NexusViewModel(
     private val _savedLifePlan = MutableStateFlow<AiLifeUpgradePlan?>(null)
     val savedLifePlan: StateFlow<AiLifeUpgradePlan?> = _savedLifePlan.asStateFlow()
 
+    private val _oneCommandState = MutableStateFlow<AiUiState<AiCommandPlan>>(AiUiState.Idle)
+    val oneCommandState: StateFlow<AiUiState<AiCommandPlan>> = _oneCommandState.asStateFlow()
+
+    private val _oneCommandApplying = MutableStateFlow(false)
+    val oneCommandApplying: StateFlow<Boolean> = _oneCommandApplying.asStateFlow()
+
+    private val _oneCommandAppliedSummary = MutableStateFlow<String?>(null)
+    val oneCommandAppliedSummary: StateFlow<String?> = _oneCommandAppliedSummary.asStateFlow()
+
+    private val _lastOneCommand = MutableStateFlow("")
+    val lastOneCommand: StateFlow<String> = _lastOneCommand.asStateFlow()
+
     init {
         if (appContext != null) {
             viewModelScope.launch {
@@ -325,28 +352,78 @@ class NexusViewModel(
         preferredModes: List<String>,
         preferredDurationMin: Int,
         avoidMovements: String,
-        starterCharacterKey: String
+        starterCharacterKey: String,
+        fitnessGoal: String = "",
+        trainingEnvironment: String = "home",
+        preferredWorkoutDays: List<String> = listOf("MON", "TUE", "WED", "FRI", "SAT"),
+        defaultRestSeconds: Int = 45,
+        activeTemplateId: String = "jinwoo_protocol"
     ) {
+        viewModelScope.launch {
+            val validGoalKeys = BodyMetricsEngine.fitnessGoals.map { it.key } + ""
+            val safeGoal = if (fitnessGoal in validGoalKeys) fitnessGoal else ""
+            val safeEnv = if (trainingEnvironment in listOf("home", "gym")) trainingEnvironment else "home"
+            val allowedDays = setOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
+            val safeDays = preferredWorkoutDays.filter { it in allowedDays }.distinct().take(7)
+                .ifEmpty { listOf("MON", "WED", "FRI") }
+            val safeRest = defaultRestSeconds.coerceIn(15, 180)
+            val safeTemplate = activeTemplateId.trim().ifBlank { "jinwoo_protocol" }.take(64)
+            val updates = mutableMapOf<String, Any?>(
+                "displayName" to displayName.trim().ifBlank { "Traveler" }.take(50),
+                "language" to language,
+                "experienceLevel" to experienceLevel,
+                "preferredModes" to preferredModes.ifEmpty { listOf("yoga", "fitness") }.take(4),
+                "preferredDurationMin" to preferredDurationMin.coerceIn(5, 90),
+                "avoidMovements" to avoidMovements.trim().take(200),
+                "selectedCharacterId" to starterCharacterKey,
+                "avatarKey" to starterCharacterKey,
+                "trainingEnvironment" to safeEnv,
+                "preferredWorkoutDays" to safeDays,
+                "weeklySessionsGoal" to safeDays.size.coerceIn(1, 7),
+                "defaultRestSeconds" to safeRest,
+                "activeTemplateId" to safeTemplate,
+                "onboardingDone" to true
+            )
+            if (safeGoal.isNotBlank()) {
+                updates["fitnessGoal"] = safeGoal
+            }
+            val res = repository.updateProfileFields(currentUserId, updates)
+            repository.selectCharacter(currentUserId, starterCharacterKey)
+            PendingSignUpDraft.consume()
+            _showLaunchQuestionnaire.value = false
+            if (res.isFailure) {
+                _statusBanner.value = safeUserError("Could not save setup preferences. Please try again.", res.exceptionOrNull())
+            } else {
+                val envLabel = if (safeEnv == "gym") "Gym" else "Home"
+                _statusBanner.value = "Fit Ness customized for ${displayName.trim().ifBlank { "Traveler" }} ($envLabel • ${preferredDurationMin}m)${syncNote()}"
+            }
+        }
+    }
+
+    fun activateAnimeProtocol(template: AnimeWorkoutTemplate) {
         viewModelScope.launch {
             val res = repository.updateProfileFields(
                 currentUserId,
-                mapOf(
-                    "displayName" to displayName.trim().ifBlank { "Traveler" }.take(50),
-                    "language" to language,
-                    "experienceLevel" to experienceLevel,
-                    "preferredModes" to preferredModes.ifEmpty { listOf("yoga") }.take(4),
-                    "preferredDurationMin" to preferredDurationMin.coerceIn(5, 90),
-                    "avoidMovements" to avoidMovements.trim().take(200),
-                    "selectedCharacterId" to starterCharacterKey,
-                    "avatarKey" to starterCharacterKey,
-                    "onboardingDone" to true
-                )
+                mapOf("activeTemplateId" to template.id.take(64))
             )
-            repository.selectCharacter(currentUserId, starterCharacterKey)
-            if (res.isFailure) {
-                _statusBanner.value = safeUserError("Could not save onboarding. Please try again.", res.exceptionOrNull())
+            if (res.isSuccess) {
+                val visual = templateVisualThemeFor(template.id)
+                _statusBanner.value = "Activated ${template.name} • ${visual.auraName} UI & Level-Up theme applied!${syncNote()}"
+            } else {
+                _statusBanner.value = safeUserError("Could not activate protocol right now.", res.exceptionOrNull())
             }
         }
+    }
+
+    fun completeProtocolExercise(templateName: String, exercise: ProtocolExerciseItem) {
+        val env = profile.value.trainingEnvironment
+        completeSession(
+            title = "${exercise.displayName(env)} ($templateName)".take(100),
+            category = "fitness",
+            durationMin = 5,
+            xpAwarded = exercise.xpReward.coerceIn(10, 100),
+            notes = "${exercise.sets} sets × ${exercise.reps} • Rest ${exercise.restSeconds}s (${env.uppercase()})"
+        )
     }
 
     fun updateDailyCheckIn(checkInValue: String) {
@@ -398,13 +475,14 @@ class NexusViewModel(
     }
 
     fun suggestedSessionForCheckIn(checkIn: String): TrainingSessionTemplate {
-        return when (checkIn) {
-            "rest" -> TrainingCatalog.byId("breath_focus")!!
-            "low_energy" -> TrainingCatalog.byId("reset_restore")!!
-            "gentle" -> TrainingCatalog.byId("mobility_flow")!!
-            "steady" -> TrainingCatalog.byId("bodyweight_basics")!!
-            else -> TrainingCatalog.byId("mobility_flow")!!
+        val id = when (checkIn) {
+            "rest" -> "breath_focus"
+            "low_energy" -> "reset_restore"
+            "gentle" -> "mobility_flow"
+            "steady" -> "bodyweight_basics"
+            else -> "mobility_flow"
         }
+        return TrainingCatalog.byId(id) ?: TrainingCatalog.sessions.first()
     }
 
     fun updateSettings(updates: Map<String, Any?>) {
@@ -1112,13 +1190,192 @@ class NexusViewModel(
     }
 
     // =========================================================================
+    // MODULE J — ONE-COMMAND AI (SOLVE, IMPROVE & APPLY)
+    // =========================================================================
+
+    fun runOneCommandAi(command: String, autoApply: Boolean = false) {
+        val clean = command.trim()
+        if (clean.isBlank() || _oneCommandState.value is AiUiState.Loading) return
+        _lastOneCommand.value = clean
+        _oneCommandAppliedSummary.value = null
+        viewModelScope.launch {
+            _oneCommandState.value = AiUiState.Loading
+            try {
+                val res = aiService.executeOneCommandAi(
+                    command = clean,
+                    profile = profile.value,
+                    sessions = sessions.value,
+                    routines = routines.value,
+                    tasks = dailyTasks.value
+                )
+                res.onSuccess { plan ->
+                    _oneCommandState.value = AiUiState.Success(plan)
+                    if (autoApply && plan.actionCount > 0) {
+                        applyOneCommandPlanInternal(plan)
+                    }
+                }.onFailure { err ->
+                    _oneCommandState.value = AiUiState.Error(
+                        safeUserError("Couldn't process that command right now. Please retry.", err)
+                    )
+                }
+            } catch (e: TimeoutCancellationException) {
+                _oneCommandState.value = AiUiState.Error("One-Command AI timed out. Please check your connection and retry.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                _oneCommandState.value = AiUiState.Error(
+                    safeUserError("Couldn't process that command right now. Please retry.", e)
+                )
+            }
+        }
+    }
+
+    fun applyOneCommandPlan(plan: AiCommandPlan) {
+        if (_oneCommandApplying.value) return
+        viewModelScope.launch {
+            applyOneCommandPlanInternal(plan)
+        }
+    }
+
+    private suspend fun applyOneCommandPlanInternal(plan: AiCommandPlan) {
+        _oneCommandApplying.value = true
+        try {
+            val appliedParts = mutableListOf<String>()
+
+            // 1. Profile & preference updates (validated against firestore.rules)
+            val profileUpdates = mutableMapOf<String, Any?>()
+            plan.updateFitnessGoal?.let { profileUpdates["fitnessGoal"] = it }
+            plan.updateGoalSummary?.let { profileUpdates["goalSummary"] = it.take(160) }
+            plan.updateWeeklySessionsGoal?.let { profileUpdates["weeklySessionsGoal"] = it.coerceIn(1, 14) }
+            plan.updatePreferredDurationMin?.let { profileUpdates["preferredDurationMin"] = it.coerceIn(5, 90) }
+            plan.updateTrainingEnvironment?.let { profileUpdates["trainingEnvironment"] = it }
+            plan.updateDefaultRestSeconds?.let { profileUpdates["defaultRestSeconds"] = it.coerceIn(15, 180) }
+            plan.updateActiveTemplateId?.let { profileUpdates["activeTemplateId"] = it.take(64) }
+            plan.updateLanguage?.let { profileUpdates["language"] = it }
+            plan.updateDarkMode?.let { profileUpdates["darkMode"] = it }
+            if (profileUpdates.isNotEmpty()) {
+                val res = repository.updateProfileFields(currentUserId, profileUpdates)
+                if (res.isSuccess) {
+                    val details = buildList {
+                        plan.updateTrainingEnvironment?.let { add("${it.uppercase()} mode") }
+                        plan.updateDefaultRestSeconds?.let { add("Rest ${it}s") }
+                        plan.updatePreferredDurationMin?.let { add("${it}m workout") }
+                        plan.updateActiveTemplateId?.let { add("Protocol switched") }
+                        plan.updateFitnessGoal?.let { add("Goal updated") }
+                        plan.updateLanguage?.let { add("Lang ${it.uppercase()}") }
+                        plan.updateDarkMode?.let { add(if (it) "Dark theme" else "Light theme") }
+                    }
+                    appliedParts.add(
+                        if (details.isNotEmpty()) details.joinToString(", ")
+                        else "Updated ${profileUpdates.size} setting${if (profileUpdates.size == 1) "" else "s"}"
+                    )
+                }
+            }
+
+            // 2. Daily Check-In update (with flame streak & +15 XP if first check-in today)
+            plan.setDailyCheckIn?.let { checkIn ->
+                val p = profile.value
+                val todayKey = todayDateKey()
+                val alreadyCheckedIn = (p.lastCheckInDateKey == todayKey) || (todayKey in p.checkInDates)
+                val mergedDates = (p.checkInDates + todayKey).filter { it.isNotBlank() }.distinct().sorted().takeLast(120)
+                val bonusXp = if (alreadyCheckedIn) 0 else 15
+                val checkInUpdates = mutableMapOf<String, Any?>(
+                    "dailyCheckIn" to checkIn,
+                    "lastCheckInDateKey" to todayKey,
+                    "checkInDates" to mergedDates
+                )
+                if (bonusXp > 0) checkInUpdates["totalXp"] = p.totalXp + bonusXp
+                val res = repository.updateProfileFields(currentUserId, checkInUpdates)
+                if (res.isSuccess) {
+                    appliedParts.add("Check-in → ${checkIn.replace('_', ' ')}")
+                }
+            }
+
+            // 3. Create Custom Routine
+            plan.createRoutine?.let { routine ->
+                val res = repository.saveRoutine(
+                    userId = currentUserId,
+                    title = routine.title,
+                    description = routine.description,
+                    steps = routine.steps,
+                    preferredDays = routine.preferredDays,
+                    aiGenerated = true
+                )
+                if (res.isSuccess) {
+                    appliedParts.add("Saved routine \"${routine.title}\"")
+                }
+            }
+
+            // 4. Add Weekly Planner items
+            if (plan.addWeeklyPlanItems.isNotEmpty()) {
+                var addedPlan = 0
+                plan.addWeeklyPlanItems.forEach { item ->
+                    val res = repository.addWeeklyPlanItem(
+                        userId = currentUserId,
+                        dayOfWeek = item.dayOfWeek,
+                        title = item.title,
+                        category = item.category,
+                        durationMin = item.durationMin,
+                        restDay = item.restDay
+                    )
+                    if (res.isSuccess) addedPlan++
+                }
+                if (addedPlan > 0) {
+                    appliedParts.add("Scheduled $addedPlan planner day${if (addedPlan == 1) "" else "s"}")
+                }
+            }
+
+            // 5. Add Daily Tasks
+            if (plan.addDailyTasks.isNotEmpty()) {
+                var addedTasks = 0
+                val todayKey = todayDateKey()
+                plan.addDailyTasks.forEach { task ->
+                    val res = repository.addDailyTask(
+                        userId = currentUserId,
+                        title = task.title,
+                        description = task.description,
+                        category = task.category,
+                        estimatedMin = task.estimatedMin,
+                        xpReward = task.xpReward,
+                        dateKey = todayKey
+                    )
+                    if (res.isSuccess) addedTasks++
+                }
+                if (addedTasks > 0) {
+                    appliedParts.add("Added $addedTasks daily task${if (addedTasks == 1) "" else "s"}")
+                }
+            }
+
+            val summaryText = if (appliedParts.isNotEmpty()) {
+                "Applied: ${appliedParts.joinToString(" • ")}${syncNote()}"
+            } else {
+                "Advice ready — no extra settings changes were needed."
+            }
+            _oneCommandAppliedSummary.value = summaryText
+            _statusBanner.value = summaryText
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            val msg = safeUserError("Could not apply all AI changes right now.", e)
+            _statusBanner.value = msg
+        } finally {
+            _oneCommandApplying.value = false
+        }
+    }
+
+    fun clearOneCommandState() {
+        _oneCommandState.value = AiUiState.Idle
+        _oneCommandAppliedSummary.value = null
+    }
+
+    // =========================================================================
     // SUPPORT, EXPORT, ADMIN & ACCOUNT DELETION
     // =========================================================================
 
     fun submitSupportRequest(subject: String, message: String, category: String) {
         viewModelScope.launch {
             val res = repository.submitSupportRequest(currentUserId, subject, message, category)
-            _statusBanner.value = if (res.isSuccess) "Submitted to NEXUS support." else "Submission failed."
+            _statusBanner.value = if (res.isSuccess) "Submitted to Fit Ness support." else "Submission failed."
         }
     }
 

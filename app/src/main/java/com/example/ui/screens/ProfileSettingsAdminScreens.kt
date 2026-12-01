@@ -130,7 +130,7 @@ fun MoreHubScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
-            EditorialSectionHeader(eyebrow = "NEXUS DIRECTORY", title = strings.navMore)
+            EditorialSectionHeader(eyebrow = "FIT NESS DIRECTORY", title = strings.navMore)
         }
         items(items) { (route, label, icon) ->
             HubNavCard(
@@ -342,7 +342,8 @@ fun SettingsScreen(
     onChangeLayoutMode: (DisplayLayoutMode) -> Unit = {},
     onSignOut: () -> Unit,
     onOpenPrivacyHelp: () -> Unit,
-    onOpenAdmin: () -> Unit
+    onOpenAdmin: () -> Unit,
+    onEditQuestionnaire: () -> Unit = {}
 ) {
     val strings = LocalStrings.current
     val profile by viewModel.profile.collectAsState()
@@ -359,7 +360,7 @@ fun SettingsScreen(
         val jsonDump = remember { viewModel.buildExportJson() }
         AlertDialog(
             onDismissRequest = { showExportDialog = false },
-            title = { Text("Exported NEXUS Data (JSON)") },
+            title = { Text("Exported Fit Ness Data (JSON)") },
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     Text(jsonDump, style = MaterialTheme.typography.labelSmall)
@@ -375,7 +376,7 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
             title = { Text("Delete All Cloud Data?") },
-            text = { Text("This permanently deletes your NEXUS profile, sessions, routines, planner, tasks, and XP records from your account and signs you out.") },
+            text = { Text("This permanently deletes your Fit Ness profile, sessions, routines, planner, tasks, and XP records from your account and signs you out.") },
             confirmButton = {
                 Button(
                     onClick = {
@@ -400,6 +401,42 @@ fun SettingsScreen(
     ) {
         item {
             EditorialSectionHeader(eyebrow = "PREFERENCES & PRIVACY", title = strings.settings)
+        }
+
+        // Launch Customization Questionnaire Re-Entry Card
+        item {
+            val activeTemplate = remember(profile.activeTemplateId) {
+                com.example.data.AnimeTemplateCatalog.byId(profile.activeTemplateId)
+            }
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Training Setup & Questionnaire", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = "${if (profile.trainingEnvironment == "gym") "Gym Equipment" else "Home Bodyweight"} • ${profile.preferredDurationMin}m/day • ${profile.defaultRestSeconds}s rest • ${profile.preferredWorkoutDays.size} days/wk",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "Active Protocol: ${activeTemplate.name}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Button(
+                        onClick = onEditQuestionnaire,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("settings_edit_questionnaire_btn")
+                    ) {
+                        Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Edit Launch Customization Questionnaire")
+                    }
+                }
+            }
         }
 
         // Language Switcher
@@ -589,12 +626,12 @@ fun PrivacyAndHelpScreen(viewModel: NexusViewModel?) {
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("NEXUS SYSTEM ARCHITECTURE BLUEPRINT", style = MaterialTheme.typography.titleSmall)
+                        Text("FIT NESS SYSTEM ARCHITECTURE BLUEPRINT", style = MaterialTheme.typography.titleSmall)
                         TextButton(onClick = { showFullBlueprint = false }) { Text("Close") }
                     }
                     Image(
                         painter = painterResource(id = R.drawable.img_nexus_app_blueprint_1795967714974),
-                        contentDescription = "NEXUS Fitness AI full system architecture blueprint diagram",
+                        contentDescription = "Fit Ness full system architecture blueprint diagram",
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -639,14 +676,14 @@ fun PrivacyAndHelpScreen(viewModel: NexusViewModel?) {
                     }
                     Image(
                         painter = painterResource(id = R.drawable.img_nexus_app_blueprint_1795967714974),
-                        contentDescription = "NEXUS Fitness AI 4-layer architecture blueprint showing Jetpack Compose UI, MVVM engines, Offline DataStore, and Firebase Cloud Backend",
+                        contentDescription = "Fit Ness 4-layer architecture blueprint showing Jetpack Compose UI, MVVM engines, Offline DataStore, and Firebase Cloud Backend",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(16f / 9f)
                     )
                     Text(
-                        text = "Overview of how NEXUS connects its training screens, daily timetable, offline sync, and smart AI coaching.",
+                        text = "Overview of how Fit Ness connects its training screens, daily timetable, offline sync, and smart AI coaching.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

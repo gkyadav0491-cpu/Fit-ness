@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/ic_nexus_logo_raw_1795884629360"
+        android:drawable="@drawable/ic_fit_ness_brand_logo"
         android:gravity="center" />
 </layer-list>

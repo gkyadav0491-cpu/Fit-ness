@@ -152,6 +152,8 @@ object OfflineLifePlanCache {
             context.applicationContext.offlineCacheDataStore.edit { prefs ->
                 prefs[KEY_LAST_LIFE_PLAN] = encoded
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.w(OFFLINE_TAG, "Failed to cache AI life plan offline: ${e.message}")
         }
@@ -237,6 +239,8 @@ object OfflineDailyWorkoutCache {
             context.applicationContext.offlineCacheDataStore.edit { prefs ->
                 prefs[KEY_LAST_DAILY_WORKOUT] = encoded
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.w(OFFLINE_TAG, "Failed to cache AI daily workout plan offline: ${e.message}")
         }

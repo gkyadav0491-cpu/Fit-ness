@@ -118,27 +118,41 @@ class NexusRepository(
                 return Result.success(Unit)
             }
             if (!snap.exists()) {
-                val safeName = defaultName.trim().ifBlank { "Traveler" }.take(50)
-                val payload = mapOf(
+                val draft = PendingSignUpDraft.peek()
+                val safeName = (draft?.displayName?.takeIf { it.isNotBlank() } ?: defaultName)
+                    .trim().ifBlank { "Traveler" }.take(50)
+                val safeLang = draft?.language?.takeIf { it == "en" || it == "hi" } ?: "en"
+                val safeExp = draft?.experienceLevel?.takeIf { it in listOf("beginner", "steady", "experienced") } ?: "beginner"
+                val safeGoal = draft?.fitnessGoal?.takeIf {
+                    it in listOf("", "build_strength", "improve_endurance", "flexibility_mobility", "steady_weight", "lean_tone", "daily_consistency")
+                } ?: ""
+                val payload = mutableMapOf<String, Any>(
                     "userId" to userId,
                     "displayName" to safeName,
                     "avatarKey" to "kuro",
-                    "language" to "en",
-                    "experienceLevel" to "beginner",
+                    "language" to safeLang,
+                    "experienceLevel" to safeExp,
                     "preferredModes" to listOf("yoga", "fitness"),
-                    "preferredDurationMin" to 15,
+                    "preferredDurationMin" to 30,
                     "selectedCharacterId" to "kuro",
                     "totalXp" to 0,
                     "completedSessionsCount" to 0,
                     "dailyCheckIn" to "",
                     "onboardingDone" to false,
-                    "darkMode" to true,
+                    "darkMode" to false,
                     "reducedMotion" to false,
                     "remindersEnabled" to false,
                     "avoidMovements" to "",
+                    "trainingEnvironment" to "home",
+                    "activeTemplateId" to "jinwoo_protocol",
+                    "preferredWorkoutDays" to listOf("MON", "TUE", "WED", "FRI", "SAT"),
+                    "defaultRestSeconds" to 45,
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
+                if (safeGoal.isNotBlank()) {
+                    payload["fitnessGoal"] = safeGoal
+                }
                 ref.set(payload).awaitWriteOfflineSafe()
             }
             ensureStarterCharacters(userId)
@@ -1253,7 +1267,7 @@ class NexusRepository(
         tasks: List<DailyTask>
     ): String {
         val root = JSONObject().apply {
-            put("app", "Nexus Fitness AI")
+            put("app", "Fit Ness")
             put("displayName", profile.displayName)
             put("language", profile.language)
             put("totalXp", profile.totalXp)

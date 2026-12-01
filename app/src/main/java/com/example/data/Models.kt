@@ -36,7 +36,7 @@ data class UserProfile(
     val lastCheckInDateKey: String = "",
     val checkInDates: List<String> = emptyList(),
     val onboardingDone: Boolean = false,
-    val darkMode: Boolean = true,
+    val darkMode: Boolean = false,
     val reducedMotion: Boolean = false,
     val remindersEnabled: Boolean = false,
     val avoidMovements: String = "",
@@ -45,6 +45,10 @@ data class UserProfile(
     val fitnessGoal: String = "",
     val goalSummary: String = "",
     val weeklySessionsGoal: Int = 3,
+    val trainingEnvironment: String = "home",
+    val activeTemplateId: String = "jinwoo_protocol",
+    val preferredWorkoutDays: List<String> = listOf("MON", "TUE", "WED", "FRI", "SAT"),
+    val defaultRestSeconds: Int = 45,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
@@ -502,7 +506,7 @@ object RankSystem {
         RankTier("Elite", "एलीट (Elite)", 1050, "Vanguard Spirit"),
         RankTier("Master", "मास्टर (Master)", 1550, "Horizon Keeper"),
         RankTier("Legend", "लेजेंड (Legend)", 2200, "Mythic Rhythm"),
-        RankTier("Monarch", "मोनार्क (Monarch)", 3000, "NEXUS Sovereign")
+        RankTier("Monarch", "मोनार्क (Monarch)", 3000, "Fit Ness Sovereign")
     )
 
     fun rankForXp(xp: Int): RankTier =
@@ -657,7 +661,7 @@ fun computeAchievements(
         AchievementItem(
             id = "first_spark",
             title = "First Spark",
-            description = "Complete your very first session in NEXUS.",
+            description = "Complete your very first session in Fit Ness.",
             unlocked = sessions.isNotEmpty()
         ),
         AchievementItem(

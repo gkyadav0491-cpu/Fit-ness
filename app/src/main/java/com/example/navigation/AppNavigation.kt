@@ -123,7 +123,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Canonical Material 3 Window Size Classes driving Nexus Fitness AI's responsive navigation:
+ * Canonical Material 3 Window Size Classes driving Fit Ness's responsive navigation:
  * - COMPACT (< 600dp): Mobile bottom [NavigationBar]
  * - MEDIUM (600dp..839dp): Foldable / tablet [NavigationRail]
  * - EXPANDED (>= 840dp or explicit Desktop Mode): Full desktop sidebar, top HUD bar, & supporting pane
@@ -143,8 +143,8 @@ enum class NexusWindowSizeClass {
 }
 
 /**
- * Canonical destination hierarchy for Nexus Fitness AI covering Home, Dashboard,
- * AI Coach, Library, Anime Templates & Diet, Planner, Companions, and all secondary modules.
+ * Canonical destination hierarchy for Fit Ness covering Auth, Home, Dashboard,
+ * AI Coach, Library, Anime Protocols & Diet, Planner, Companions, and all secondary modules.
  */
 sealed class AppDestination(val route: String) {
     data object Home : AppDestination("home")
@@ -207,9 +207,9 @@ data class PrimaryNavItem(
 )
 
 /**
- * Root responsive navigation entry point for Nexus Fitness AI.
- * Handles Firebase Auth gating, uid-scoped ViewModel lifecycles, and adaptive
- * Compact (Mobile), Medium (NavigationRail), and Expanded/Desktop workspace layouts.
+ * Root responsive navigation entry point for Fit Ness.
+ * Handles Auth-first Light Theme entry, Firebase Auth gating, uid-scoped ViewModel lifecycles,
+ * and adaptive Compact (Mobile), Medium (NavigationRail), and Expanded/Desktop workspace layouts.
  */
 @Composable
 fun AppNavigation() {
@@ -268,7 +268,7 @@ fun AppNavigation() {
     val currentUser by authStateFlow
         .collectAsStateWithLifecycle(initialValue = firebaseAuth.currentUser)
 
-    var unauthDestination by remember { mutableStateOf(AppDestination.Home.route) }
+    var unauthDestination by remember { mutableStateOf(AppDestination.Auth.route) }
 
     LaunchedEffect(firebaseAuth) {
         // Let the first frame settle before invoking Play Services CredentialManager on cold start.
@@ -289,25 +289,11 @@ fun AppNavigation() {
     CompositionLocalProvider(LocalIsOnline provides isOnline) {
         val user = currentUser
         if (user == null) {
-            NexusFitnessTheme(darkTheme = true) {
+            NexusFitnessTheme(darkTheme = false, activeTemplateId = "jinwoo_protocol") {
                 CompositionLocalProvider(LocalStrings provides stringsFor("en")) {
                     when (unauthDestination) {
-                        AppDestination.Auth.route -> {
-                            BackHandler { unauthDestination = AppDestination.Home.route }
-                            AuthScreen(
-                                onAuthSuccess = {},
-                                onBackToLanding = { unauthDestination = AppDestination.Home.route }
-                            )
-                        }
-                        AppDestination.PrivacyHelp.route -> {
-                            BackHandler { unauthDestination = AppDestination.Home.route }
-                            Scaffold(contentWindowInsets = WindowInsets.safeDrawing) { pad ->
-                                Box(modifier = Modifier.padding(pad)) {
-                                    PrivacyAndHelpScreen(viewModel = null)
-                                }
-                            }
-                        }
-                        else -> {
+                        AppDestination.Home.route -> {
+                            BackHandler { unauthDestination = AppDestination.Auth.route }
                             LandingScreen(
                                 isSignedIn = false,
                                 reducedMotion = false,
@@ -316,6 +302,20 @@ fun AppNavigation() {
                                 onOpenTemplate = { unauthDestination = AppDestination.Auth.route },
                                 onOpenDiet = { unauthDestination = AppDestination.Auth.route },
                                 onOpenPrivacyHelp = { unauthDestination = AppDestination.PrivacyHelp.route }
+                            )
+                        }
+                        AppDestination.PrivacyHelp.route -> {
+                            BackHandler { unauthDestination = AppDestination.Auth.route }
+                            Scaffold(contentWindowInsets = WindowInsets.safeDrawing) { pad ->
+                                Box(modifier = Modifier.padding(pad)) {
+                                    PrivacyAndHelpScreen(viewModel = null)
+                                }
+                            }
+                        }
+                        else -> {
+                            AuthScreen(
+                                onAuthSuccess = {},
+                                onBackToLanding = { unauthDestination = AppDestination.Home.route }
                             )
                         }
                     }
@@ -355,7 +355,7 @@ fun AppNavigation() {
                     },
                     onSignOut = {
                         signOutUser(credentialManager, scope) {
-                            unauthDestination = AppDestination.Home.route
+                            unauthDestination = AppDestination.Auth.route
                         }
                     }
                 )
@@ -377,6 +377,7 @@ private fun AuthenticatedAppNavigation(
     val statusBanner by viewModel.statusBanner.collectAsState()
     val levelUpRank by viewModel.levelUpRank.collectAsState()
     val workoutCelebration by viewModel.workoutCelebration.collectAsState()
+    val showLaunchQuestionnaire by viewModel.showLaunchQuestionnaire.collectAsState()
 
     val strings = remember(profile.language) { stringsFor(profile.language) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -392,26 +393,47 @@ private fun AuthenticatedAppNavigation(
         }
     }
 
-    NexusFitnessTheme(darkTheme = profile.darkMode) {
+    NexusFitnessTheme(
+        darkTheme = profile.darkMode,
+        activeTemplateId = profile.activeTemplateId
+    ) {
         CompositionLocalProvider(LocalStrings provides strings) {
-            if (workoutCelebration != null) {
+            val activeCelebration = workoutCelebration
+            val activeLevelUp = levelUpRank
+            if (activeCelebration != null) {
                 WorkoutCelebrationDialog(
-                    event = workoutCelebration!!,
+                    event = activeCelebration,
                     reducedMotion = profile.reducedMotion,
                     onDismiss = { viewModel.dismissWorkoutCelebration() }
                 )
-            } else if (levelUpRank != null) {
+            } else if (activeLevelUp != null) {
                 LevelUpDialog(
-                    newRankName = levelUpRank!!,
+                    newRankName = activeLevelUp,
+                    reducedMotion = profile.reducedMotion,
                     onDismiss = { viewModel.dismissLevelUp() }
                 )
             }
 
-            if (profileLoaded && !profile.onboardingDone) {
+            if ((profileLoaded && !profile.onboardingDone) || showLaunchQuestionnaire) {
                 OnboardingScreen(
                     initialProfile = profile,
-                    onComplete = { name, lang, exp, modes, dur, avoid, starter ->
-                        viewModel.completeOnboarding(name, lang, exp, modes, dur, avoid, starter)
+                    isEditingFromSettings = showLaunchQuestionnaire && profile.onboardingDone,
+                    onCancel = { viewModel.dismissLaunchQuestionnaire() },
+                    onComplete = { name, lang, exp, goal, env, modes, dur, restSec, days, avoid, templateId, starter ->
+                        viewModel.completeOnboarding(
+                            displayName = name,
+                            language = lang,
+                            experienceLevel = exp,
+                            preferredModes = modes,
+                            preferredDurationMin = dur,
+                            avoidMovements = avoid,
+                            starterCharacterKey = starter,
+                            fitnessGoal = goal,
+                            trainingEnvironment = env,
+                            preferredWorkoutDays = days,
+                            defaultRestSeconds = restSec,
+                            activeTemplateId = templateId
+                        )
                     }
                 )
                 return@CompositionLocalProvider
@@ -855,7 +877,8 @@ private fun AppNavHost(
                 onChangeLayoutMode = onChangeLayoutMode,
                 onSignOut = onSignOut,
                 onOpenPrivacyHelp = { navController.navigate(AppDestination.PrivacyHelp.route) },
-                onOpenAdmin = { navController.navigate(AppDestination.Admin.route) }
+                onOpenAdmin = { navController.navigate(AppDestination.Admin.route) },
+                onEditQuestionnaire = { viewModel.openLaunchQuestionnaire() }
             )
         }
 

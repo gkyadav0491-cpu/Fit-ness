@@ -722,7 +722,8 @@ fun ProgressHistoryScreen(viewModel: NexusViewModel) {
     }
     val totalMinutes = remember(sessions) { sessions.sumOf { it.durationMin } }
 
-    if (editingSession != null) {
+    val sessionToEdit = editingSession
+    if (sessionToEdit != null) {
         AlertDialog(
             onDismissRequest = { editingSession = null },
             title = { Text("Edit Session Note") },
@@ -736,7 +737,7 @@ fun ProgressHistoryScreen(viewModel: NexusViewModel) {
             },
             confirmButton = {
                 Button(onClick = {
-                    viewModel.updateSessionNotes(editingSession!!.id, editedNote)
+                    viewModel.updateSessionNotes(sessionToEdit.id, editedNote)
                     editingSession = null
                 }) { Text("Save") }
             },

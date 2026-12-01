@@ -21,27 +21,25 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 
 /**
- * Futuristic Dark Anime RPG Color Scheme (default dashboard appearance).
- * Pairs obsidian/charcoal surfaces with Hot Red (#EF493C), Deep Red (#B92725),
- * warm Cream (#E7E2D8), Dark Loam (#241A12), and crisp Off-White (#FFFDF8) ink.
+ * Optional Dark Mode Color Scheme for Fit Ness.
  */
-val NexusDarkColorScheme: ColorScheme = darkColorScheme(
-    primary = NexusPalette.HotRed,
-    onPrimary = NexusPalette.OffWhite,
-    primaryContainer = NexusPalette.DeepRed,
-    onPrimaryContainer = NexusPalette.OffWhite,
-    secondary = NexusPalette.Cream,
-    onSecondary = NexusPalette.Ink,
-    secondaryContainer = NexusPalette.DarkLoam,
-    onSecondaryContainer = NexusPalette.Cream,
+fun buildFitNessDarkColorScheme(templateTheme: TemplateVisualTheme): ColorScheme = darkColorScheme(
+    primary = templateTheme.accent,
+    onPrimary = NexusPalette.LightSurface,
+    primaryContainer = templateTheme.secondaryAccent,
+    onPrimaryContainer = NexusPalette.LightSurface,
+    secondary = NexusPalette.LightSurfaceTonal,
+    onSecondary = NexusPalette.LightInk,
+    secondaryContainer = NexusPalette.Charcoal,
+    onSecondaryContainer = NexusPalette.LightSurfaceTonal,
     tertiary = NexusPalette.Gold,
-    onTertiary = NexusPalette.Ink,
-    tertiaryContainer = NexusPalette.DarkLoam,
+    onTertiary = NexusPalette.LightInk,
+    tertiaryContainer = NexusPalette.Charcoal,
     onTertiaryContainer = NexusPalette.Gold,
     background = NexusPalette.Obsidian,
-    onBackground = NexusPalette.OffWhite,
+    onBackground = NexusPalette.LightSurface,
     surface = NexusPalette.Charcoal,
-    onSurface = NexusPalette.OffWhite,
+    onSurface = NexusPalette.LightSurface,
     surfaceVariant = NexusPalette.Slate,
     onSurfaceVariant = NexusPalette.SubtleTextDark,
     surfaceDim = NexusPalette.DeepNight,
@@ -51,77 +49,81 @@ val NexusDarkColorScheme: ColorScheme = darkColorScheme(
     surfaceContainer = NexusPalette.Charcoal,
     surfaceContainerHigh = NexusPalette.Slate,
     surfaceContainerHighest = NexusPalette.Graphite,
-    inverseSurface = NexusPalette.Cream,
-    inverseOnSurface = NexusPalette.Ink,
-    inversePrimary = NexusPalette.DeepRed,
+    inverseSurface = NexusPalette.LightBackground,
+    inverseOnSurface = NexusPalette.LightInk,
+    inversePrimary = templateTheme.secondaryAccent,
     outline = NexusPalette.MutedInk,
-    outlineVariant = NexusPalette.DarkLoam,
+    outlineVariant = NexusPalette.SoftDividerDark,
     scrim = NexusPalette.DeepNight,
     error = NexusPalette.CrimsonGlow,
-    onError = NexusPalette.Ink,
+    onError = NexusPalette.LightInk,
     errorContainer = NexusPalette.CrimsonContainerDark,
-    onErrorContainer = NexusPalette.OffWhite
+    onErrorContainer = NexusPalette.LightSurface
 )
 
 /**
- * Warm Editorial Light Color Scheme inspired by the Fallow Row editorial system.
- * Uses Cream (#E7E2D8) canvas, Off-White (#FFFDF8) elevated sheets, Ink (#171717) copy,
- * Dark Loam (#241A12) structural accents, and Hot Red / Deep Red kinetic callouts.
+ * Strict Default Modern Light Color Scheme for Fit Ness.
+ * Crisp #F8FAFC canvas, #FFFFFF pure white elevated cards, #0F172A dark slate typography,
+ * soft #E2E8F0 hairline borders, and dynamic per-template accent customization.
  */
-val NexusLightColorScheme: ColorScheme = lightColorScheme(
-    primary = NexusPalette.HotRed,
-    onPrimary = NexusPalette.OffWhite,
-    primaryContainer = NexusPalette.DeepRed,
-    onPrimaryContainer = NexusPalette.OffWhite,
-    secondary = NexusPalette.DarkLoam,
-    onSecondary = NexusPalette.Cream,
-    secondaryContainer = NexusPalette.WarmSand,
-    onSecondaryContainer = NexusPalette.Ink,
+fun buildFitNessLightColorScheme(templateTheme: TemplateVisualTheme): ColorScheme = lightColorScheme(
+    primary = templateTheme.accent,
+    onPrimary = NexusPalette.LightSurface,
+    primaryContainer = templateTheme.containerTint,
+    onPrimaryContainer = NexusPalette.LightInk,
+    secondary = templateTheme.secondaryAccent,
+    onSecondary = NexusPalette.LightSurface,
+    secondaryContainer = NexusPalette.LightSurfaceTonal,
+    onSecondaryContainer = NexusPalette.LightInk,
     tertiary = NexusPalette.Sage,
-    onTertiary = NexusPalette.OffWhite,
-    tertiaryContainer = NexusPalette.SoftLinen,
-    onTertiaryContainer = NexusPalette.DarkLoam,
-    background = NexusPalette.Cream,
-    onBackground = NexusPalette.Ink,
-    surface = NexusPalette.OffWhite,
-    onSurface = NexusPalette.Ink,
-    surfaceVariant = NexusPalette.WarmSand,
-    onSurfaceVariant = NexusPalette.SubtleTextLight,
-    surfaceDim = NexusPalette.WarmSand,
-    surfaceBright = NexusPalette.OffWhite,
-    surfaceContainerLowest = NexusPalette.OffWhite,
-    surfaceContainerLow = NexusPalette.Parchment,
-    surfaceContainer = NexusPalette.SoftLinen,
-    surfaceContainerHigh = NexusPalette.Cream,
-    surfaceContainerHighest = NexusPalette.WarmSand,
-    inverseSurface = NexusPalette.Ink,
-    inverseOnSurface = NexusPalette.Cream,
-    inversePrimary = NexusPalette.HotRed,
-    outline = NexusPalette.MutedInk,
-    outlineVariant = NexusPalette.SoftDividerLight,
-    scrim = NexusPalette.Ink,
+    onTertiary = NexusPalette.LightSurface,
+    tertiaryContainer = NexusPalette.LightSurfaceTonal,
+    onTertiaryContainer = NexusPalette.LightInk,
+    background = NexusPalette.LightBackground,
+    onBackground = NexusPalette.LightInk,
+    surface = NexusPalette.LightSurface,
+    onSurface = NexusPalette.LightInk,
+    surfaceVariant = NexusPalette.LightSurfaceTonal,
+    onSurfaceVariant = NexusPalette.LightSubtleInk,
+    surfaceDim = NexusPalette.LightSurfaceHigh,
+    surfaceBright = NexusPalette.LightSurface,
+    surfaceContainerLowest = NexusPalette.LightSurface,
+    surfaceContainerLow = NexusPalette.LightBackground,
+    surfaceContainer = NexusPalette.LightSurfaceTonal,
+    surfaceContainerHigh = NexusPalette.LightSurfaceHigh,
+    surfaceContainerHighest = NexusPalette.LightBorderStrong,
+    inverseSurface = NexusPalette.LightInk,
+    inverseOnSurface = NexusPalette.LightBackground,
+    inversePrimary = templateTheme.accent,
+    outline = NexusPalette.LightBorderStrong,
+    outlineVariant = NexusPalette.LightBorder,
+    scrim = NexusPalette.LightInk,
     error = NexusPalette.DeepRed,
-    onError = NexusPalette.OffWhite,
+    onError = NexusPalette.LightSurface,
     errorContainer = NexusPalette.CrimsonContainerLight,
     onErrorContainer = NexusPalette.DeepRed
 )
 
+val NexusDarkColorScheme: ColorScheme = buildFitNessDarkColorScheme(templateVisualThemeFor("jinwoo_protocol"))
+val NexusLightColorScheme: ColorScheme = buildFitNessLightColorScheme(templateVisualThemeFor("default"))
+
 /**
- * Zero-radius editorial print shapes applied consistently across Material 3 surfaces.
+ * Crisp modern geometric shapes for Fit Ness Material 3 surfaces.
  */
 val NexusShapes = Shapes(
-    extraSmall = RoundedCornerShape(0.dp),
-    small = RoundedCornerShape(0.dp),
-    medium = RoundedCornerShape(0.dp),
-    large = RoundedCornerShape(0.dp),
-    extraLarge = RoundedCornerShape(0.dp)
+    extraSmall = RoundedCornerShape(4.dp),
+    small = RoundedCornerShape(8.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(16.dp),
+    extraLarge = RoundedCornerShape(20.dp)
 )
 
-val LocalNexusColors = staticCompositionLocalOf { DarkNexusExtendedColors }
+val LocalNexusColors = staticCompositionLocalOf { LightNexusExtendedColors }
 val LocalNexusTypographyTokens = staticCompositionLocalOf { DefaultNexusTypographyTokens }
+val LocalActiveTemplateTheme = staticCompositionLocalOf { templateVisualThemeFor("jinwoo_protocol") }
 
 /**
- * Unified accessor for Nexus Fitness AI semantic design tokens alongside [MaterialTheme].
+ * Unified accessor for Fit Ness semantic design tokens alongside [MaterialTheme].
  */
 object NexusTheme {
     val colors: NexusExtendedColors
@@ -134,6 +136,11 @@ object NexusTheme {
         @ReadOnlyComposable
         get() = LocalNexusTypographyTokens.current
 
+    val templateTheme: TemplateVisualTheme
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalActiveTemplateTheme.current
+
     val shapes: Shapes
         @Composable
         @ReadOnlyComposable
@@ -141,26 +148,32 @@ object NexusTheme {
 }
 
 /**
- * Root Material 3 theme for Nexus Fitness AI.
+ * Root Material 3 theme for Fit Ness.
  *
- * Defaults to the signature brand palette (Cream, Ink, Hot Red, Deep Red, Off-White, Dark Loam)
- * and Anton / Inter / Martian Mono typography tokens, with optional Android 12+ dynamic color.
+ * Strictly defaults to the modern Light Theme (`darkTheme = false`) with crisp #F8FAFC / #FFFFFF
+ * surfaces and dynamic accent adaptation driven by the user's active Anime Protocol template.
  */
 @Composable
 fun NexusFitnessTheme(
-    darkTheme: Boolean = true,
+    darkTheme: Boolean = false,
+    activeTemplateId: String = "jinwoo_protocol",
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
+    val activeTemplateTheme = templateVisualThemeFor(activeTemplateId)
     val colorScheme = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
-        darkTheme -> NexusDarkColorScheme
-        else -> NexusLightColorScheme
+        darkTheme -> buildFitNessDarkColorScheme(activeTemplateTheme)
+        else -> buildFitNessLightColorScheme(activeTemplateTheme)
     }
-    val extendedColors = if (darkTheme) DarkNexusExtendedColors else LightNexusExtendedColors
+    val baseExtended = if (darkTheme) DarkNexusExtendedColors else LightNexusExtendedColors
+    val extendedColors = baseExtended.copy(
+        editorialHotRed = activeTemplateTheme.accent,
+        editorialDeepRed = activeTemplateTheme.secondaryAccent
+    )
 
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -178,7 +191,8 @@ fun NexusFitnessTheme(
 
     CompositionLocalProvider(
         LocalNexusColors provides extendedColors,
-        LocalNexusTypographyTokens provides DefaultNexusTypographyTokens
+        LocalNexusTypographyTokens provides DefaultNexusTypographyTokens,
+        LocalActiveTemplateTheme provides activeTemplateTheme
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

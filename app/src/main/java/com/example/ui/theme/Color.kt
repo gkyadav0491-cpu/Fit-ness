@@ -4,50 +4,65 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
 /**
- * Core Editorial & Futuristic Anime RPG Color Palette for Nexus Fitness AI.
+ * Core Palette for Fit Ness.
  *
- * Signature Editorial Tokens:
- * - Cream:     #E7E2D8
- * - Ink:       #171717
- * - Hot Red:   #EF493C
- * - Deep Red:  #B92725
- * - Off-White: #FFFDF8
- * - Dark Loam: #241A12
+ * Strict Light Theme Default Tokens:
+ * - Canvas Background: #F8FAFC (Crisp Slate Ice)
+ * - Elevated Card:     #FFFFFF (Pure White)
+ * - Tonal Surface:     #F1F5F9 (Soft Slate Mist)
+ * - Primary Ink:       #0F172A (Deep Slate)
+ * - Secondary Ink:     #475569 (Muted Slate)
+ * - Crisp Border:      #E2E8F0 (Hairline Slate)
+ * - Brand Accent:      #EF493C (Vibrant Fit Red)
  */
 object NexusPalette {
-    // Primary Editorial Brand Palette
-    val Cream = Color(0xFFE7E2D8)
-    val Ink = Color(0xFF171717)
+    // Crisp Light Theme Base Ramp
+    val LightBackground = Color(0xFFF8FAFC)
+    val LightSurface = Color(0xFFFFFFFF)
+    val LightSurfaceTonal = Color(0xFFF1F5F9)
+    val LightSurfaceHigh = Color(0xFFE2E8F0)
+    val LightInk = Color(0xFF0F172A)
+    val LightSubtleInk = Color(0xFF475569)
+    val LightBorder = Color(0xFFE2E8F0)
+    val LightBorderStrong = Color(0xFFCBD5E1)
+
+    // Primary Brand & Editorial Tokens (retained for backward compatibility across views)
+    val Cream = Color(0xFFF8FAFC)
+    val Ink = Color(0xFF0F172A)
     val HotRed = Color(0xFFEF493C)
-    val DeepRed = Color(0xFFB92725)
-    val OffWhite = Color(0xFFFFFDF8)
-    val DarkLoam = Color(0xFF241A12)
+    val DeepRed = Color(0xFFDC2626)
+    val OffWhite = Color(0xFFFFFFFF)
+    val DarkLoam = Color(0xFF1E293B)
 
-    // Futuristic Dark Dashboard Surface Ramp
-    val Obsidian = Color(0xFF111114)
-    val Charcoal = Color(0xFF1B1B20)
-    val Slate = Color(0xFF26262E)
-    val Graphite = Color(0xFF32323D)
-    val DeepNight = Color(0xFF0B0B0E)
+    // Optional Dark Dashboard Surface Ramp
+    val Obsidian = Color(0xFF0F172A)
+    val Charcoal = Color(0xFF1E293B)
+    val Slate = Color(0xFF334155)
+    val Graphite = Color(0xFF475569)
+    val DeepNight = Color(0xFF020617)
 
-    // Warm Editorial Light Surface Ramp
-    val WarmSand = Color(0xFFD8D0C2)
-    val Parchment = Color(0xFFF3EFE6)
-    val SoftLinen = Color(0xFFEEE9DF)
-    val MutedInk = Color(0xFF3A3530)
-    val SubtleTextDark = Color(0xFFB8B2A8)
-    val SubtleTextLight = Color(0xFF5A534A)
-    val SoftDividerDark = Color(0xFF2F2B28)
-    val SoftDividerLight = Color(0xFFCFC6B7)
+    // Warm Secondary Helpers
+    val WarmSand = Color(0xFFE2E8F0)
+    val Parchment = Color(0xFFF8FAFC)
+    val SoftLinen = Color(0xFFF1F5F9)
+    val MutedInk = Color(0xFF64748B)
+    val SubtleTextDark = Color(0xFFCBD5E1)
+    val SubtleTextLight = Color(0xFF475569)
+    val SoftDividerDark = Color(0xFF334155)
+    val SoftDividerLight = Color(0xFFE2E8F0)
 
-    // Anime RPG & Wellness Semantic Accents
-    val Gold = Color(0xFFE5A93C)
-    val Sage = Color(0xFF4CA67A)
-    val Sky = Color(0xFF4D9DE0)
-    val Violet = Color(0xFF8E6CEF)
+    // Vibrant Semantic & Anime Protocol Accents
+    val Gold = Color(0xFFF59E0B)
+    val Sage = Color(0xFF10B981)
+    val Sky = Color(0xFF0EA5E9)
+    val Violet = Color(0xFF7C3AED)
+    val Indigo = Color(0xFF4F46E5)
+    val FlameOrange = Color(0xFFF97316)
+    val Rose = Color(0xFFE11D48)
+    val Teal = Color(0xFF0D9488)
     val CrimsonGlow = Color(0xFFFF6B5E)
-    val CrimsonContainerDark = Color(0xFF5C1513)
-    val CrimsonContainerLight = Color(0xFFFFDAD6)
+    val CrimsonContainerDark = Color(0xFF7F1D1D)
+    val CrimsonContainerLight = Color(0xFFFEE2E2)
 }
 
 // Top-level aliases for concise, direct access across screens and Canvas drawings
@@ -71,9 +86,98 @@ val NexusSage = NexusPalette.Sage
 val NexusSky = NexusPalette.Sky
 val NexusViolet = NexusPalette.Violet
 
+// Crisp Light Theme aliases for Fit Ness surfaces & slate typography
+val FitNessLightBg = NexusPalette.LightBackground
+val FitNessLightCard = NexusPalette.LightSurface
+val FitNessLightSurfaceAlt = NexusPalette.LightSurfaceTonal
+val FitNessLightBorder = NexusPalette.LightBorder
+val FitNessSlateInk = NexusPalette.LightInk
+val FitNessSlateMuted = NexusPalette.LightSubtleInk
+
 /**
- * Extended theme-aware color tokens supplementing Material 3's [androidx.compose.material3.ColorScheme]
- * for editorial panels, anime HUD accents, RPG progression meters, and Canvas surfaces.
+ * Character-themed GPU-accelerated Level-Up animation styles triggered when leveling up
+ * or activating an Anime Protocol template.
+ */
+enum class LevelUpAuraStyle {
+    SHADOW_MONARCH_RISE,
+    LIGHTNING_SURGE,
+    FLAME_AURA_BURST,
+    ENERGY_SHOCKWAVE
+}
+
+/**
+ * Dynamic per-template theme overlay that customizes accent colors, XP progress bar gradients,
+ * card borders/auras, rank titles, and level-up animations while preserving the crisp Light Theme.
+ */
+@Immutable
+data class TemplateVisualTheme(
+    val templateId: String,
+    val accent: Color,
+    val secondaryAccent: Color,
+    val containerTint: Color,
+    val rankTitlePrefix: String,
+    val auraName: String,
+    val auraStyle: LevelUpAuraStyle
+)
+
+fun templateVisualThemeFor(templateId: String): TemplateVisualTheme {
+    val key = templateId.lowercase()
+    return when {
+        key.contains("jinwoo") || key.contains("shadow") || key.contains("sung") || key.contains("beru") || key.contains("igris") || key.contains("itachi") || key.contains("sasuke") || key.contains("levi") ->
+            TemplateVisualTheme(
+                templateId = templateId,
+                accent = NexusPalette.Violet,
+                secondaryAccent = NexusPalette.Indigo,
+                containerTint = Color(0xFFEDE9FE),
+                rankTitlePrefix = "Shadow Monarch",
+                auraName = "Shadow Monarch Rise",
+                auraStyle = LevelUpAuraStyle.SHADOW_MONARCH_RISE
+            )
+        key.contains("toji") || key.contains("baki") || key.contains("mikasa") || key.contains("maki") || key.contains("guts") || key.contains("yujiro") || key.contains("zoro") || key.contains("eren") ->
+            TemplateVisualTheme(
+                templateId = templateId,
+                accent = NexusPalette.HotRed,
+                secondaryAccent = NexusPalette.FlameOrange,
+                containerTint = Color(0xFFFEE2E2),
+                rankTitlePrefix = "Crimson Vanguard",
+                auraName = "Flame Aura Burst",
+                auraStyle = LevelUpAuraStyle.FLAME_AURA_BURST
+            )
+        key.contains("goku") || key.contains("vegeta") || key.contains("saitama") || key.contains("naruto") || key.contains("zenitsu") || key.contains("killua") || key.contains("deku") || key.contains("allmight") || key.contains("luffy") ->
+            TemplateVisualTheme(
+                templateId = templateId,
+                accent = NexusPalette.FlameOrange,
+                secondaryAccent = NexusPalette.Gold,
+                containerTint = Color(0xFFFFEDD5),
+                rankTitlePrefix = "Thunder Striker",
+                auraName = "Lightning Surge",
+                auraStyle = LevelUpAuraStyle.LIGHTNING_SURGE
+            )
+        key.contains("gojo") || key.contains("limitless") || key.contains("violet") || key.contains("breath") || key.contains("tanjiro") || key.contains("yoga") || key.contains("recovery") || key.contains("yor") ->
+            TemplateVisualTheme(
+                templateId = templateId,
+                accent = NexusPalette.Sky,
+                secondaryAccent = NexusPalette.Teal,
+                containerTint = Color(0xFFE0F2FE),
+                rankTitlePrefix = "Limitless Sage",
+                auraName = "Energy Shockwave",
+                auraStyle = LevelUpAuraStyle.ENERGY_SHOCKWAVE
+            )
+        else ->
+            TemplateVisualTheme(
+                templateId = templateId,
+                accent = NexusPalette.HotRed,
+                secondaryAccent = NexusPalette.FlameOrange,
+                containerTint = Color(0xFFFEE2E2),
+                rankTitlePrefix = "Fit Ness Striker",
+                auraName = "Flame Aura Burst",
+                auraStyle = LevelUpAuraStyle.FLAME_AURA_BURST
+            )
+    }
+}
+
+/**
+ * Extended theme-aware color tokens supplementing Material 3's [androidx.compose.material3.ColorScheme].
  */
 @Immutable
 data class NexusExtendedColors(
@@ -95,11 +199,11 @@ data class NexusExtendedColors(
 )
 
 val DarkNexusExtendedColors = NexusExtendedColors(
-    editorialCream = NexusPalette.Cream,
-    editorialInk = NexusPalette.Ink,
+    editorialCream = NexusPalette.LightBackground,
+    editorialInk = NexusPalette.LightInk,
     editorialHotRed = NexusPalette.HotRed,
     editorialDeepRed = NexusPalette.DeepRed,
-    editorialOffWhite = NexusPalette.OffWhite,
+    editorialOffWhite = NexusPalette.LightSurface,
     editorialDarkLoam = NexusPalette.DarkLoam,
     rpgGold = NexusPalette.Gold,
     rpgSage = NexusPalette.Sage,
@@ -113,19 +217,19 @@ val DarkNexusExtendedColors = NexusExtendedColors(
 )
 
 val LightNexusExtendedColors = NexusExtendedColors(
-    editorialCream = NexusPalette.Cream,
-    editorialInk = NexusPalette.Ink,
+    editorialCream = NexusPalette.LightBackground,
+    editorialInk = NexusPalette.LightInk,
     editorialHotRed = NexusPalette.HotRed,
     editorialDeepRed = NexusPalette.DeepRed,
-    editorialOffWhite = NexusPalette.OffWhite,
+    editorialOffWhite = NexusPalette.LightSurface,
     editorialDarkLoam = NexusPalette.DarkLoam,
     rpgGold = NexusPalette.Gold,
     rpgSage = NexusPalette.Sage,
     rpgSky = NexusPalette.Sky,
     rpgViolet = NexusPalette.Violet,
-    hudGridLine = NexusPalette.DarkLoam.copy(alpha = 0.10f),
-    cardBorder = NexusPalette.SoftDividerLight,
-    xpTrack = NexusPalette.WarmSand,
-    heroScrim = NexusPalette.Ink.copy(alpha = 0.56f),
-    subtleLabel = NexusPalette.SubtleTextLight
+    hudGridLine = NexusPalette.LightInk.copy(alpha = 0.06f),
+    cardBorder = NexusPalette.LightBorder,
+    xpTrack = NexusPalette.LightSurfaceHigh,
+    heroScrim = NexusPalette.LightInk.copy(alpha = 0.45f),
+    subtleLabel = NexusPalette.LightSubtleInk
 )

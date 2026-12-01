@@ -71,6 +71,10 @@ internal class LocalStandaloneStore(
             ?.putString("fitnessGoal", profile.fitnessGoal)
             ?.putString("goalSummary", profile.goalSummary)
             ?.putInt("weeklySessionsGoal", profile.weeklySessionsGoal)
+            ?.putString("trainingEnvironment", profile.trainingEnvironment)
+            ?.putString("activeTemplateId", profile.activeTemplateId)
+            ?.putString("preferredWorkoutDays", profile.preferredWorkoutDays.joinToString(","))
+            ?.putInt("defaultRestSeconds", profile.defaultRestSeconds)
             ?.apply()
     }
 
@@ -109,7 +113,7 @@ internal class LocalStandaloneStore(
                 totalXp = savedXp,
                 completedSessionsCount = prefs?.getInt("completedSessionsCount", 0) ?: 0,
                 onboardingDone = true,
-                darkMode = prefs?.getBoolean("darkMode", true) ?: true,
+                darkMode = prefs?.getBoolean("darkMode", false) ?: false,
                 reducedMotion = prefs?.getBoolean("reducedMotion", false) ?: false,
                 remindersEnabled = prefs?.getBoolean("remindersEnabled", false) ?: false,
                 avoidMovements = prefs?.getString("avoidMovements", "") ?: "",
@@ -118,6 +122,12 @@ internal class LocalStandaloneStore(
                 fitnessGoal = prefs?.getString("fitnessGoal", "") ?: "",
                 goalSummary = prefs?.getString("goalSummary", "") ?: "",
                 weeklySessionsGoal = prefs?.getInt("weeklySessionsGoal", 3) ?: 3,
+                trainingEnvironment = prefs?.getString("trainingEnvironment", "home") ?: "home",
+                activeTemplateId = prefs?.getString("activeTemplateId", "jinwoo_protocol") ?: "jinwoo_protocol",
+                preferredWorkoutDays = prefs?.getString("preferredWorkoutDays", "MON,TUE,WED,FRI,SAT")
+                    ?.split(",")?.filter { it.isNotBlank() }?.ifEmpty { listOf("MON", "TUE", "WED", "FRI", "SAT") }
+                    ?: listOf("MON", "TUE", "WED", "FRI", "SAT"),
+                defaultRestSeconds = prefs?.getInt("defaultRestSeconds", 45) ?: 45,
                 createdAt = now,
                 updatedAt = now
             )
@@ -166,6 +176,18 @@ internal class LocalStandaloneStore(
                 "goalSummary" -> (value as? String)?.let { updated = updated.copy(goalSummary = it) }
                 "weeklySessionsGoal" -> (value as? Number)?.let {
                     updated = updated.copy(weeklySessionsGoal = it.toInt())
+                }
+                "trainingEnvironment" -> (value as? String)?.let {
+                    if (it in listOf("home", "gym")) updated = updated.copy(trainingEnvironment = it)
+                }
+                "activeTemplateId" -> (value as? String)?.let {
+                    updated = updated.copy(activeTemplateId = it.take(64))
+                }
+                "preferredWorkoutDays" -> (value as? List<*>)?.filterIsInstance<String>()?.let {
+                    updated = updated.copy(preferredWorkoutDays = it.take(7))
+                }
+                "defaultRestSeconds" -> (value as? Number)?.let {
+                    updated = updated.copy(defaultRestSeconds = it.toInt().coerceIn(15, 180))
                 }
             }
         }

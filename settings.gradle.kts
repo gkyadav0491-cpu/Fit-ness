@@ -23,6 +23,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "fit ness"
+rootProject.name = "Fit Ness"
 
 include(":app")

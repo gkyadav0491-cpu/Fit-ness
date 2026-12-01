@@ -168,12 +168,16 @@ class NexusLogicTest {
         assertEquals("community/0", com.example.navigation.AppDestination.Community.createRoute(0))
         assertEquals("community/1", com.example.navigation.AppDestination.Community.createRoute(1))
         assertEquals("exercise_3d/squats", com.example.navigation.AppDestination.Exercise3D.createRoute("squats"))
-        assertEquals(0xFFE7E2D8.toInt(), com.example.ui.theme.NexusPalette.Cream.value.shr(32).toInt())
-        assertEquals(0xFF171717.toInt(), com.example.ui.theme.NexusPalette.Ink.value.shr(32).toInt())
+        assertEquals(0xFFF8FAFC.toInt(), com.example.ui.theme.NexusPalette.Cream.value.shr(32).toInt())
+        assertEquals(0xFF0F172A.toInt(), com.example.ui.theme.NexusPalette.Ink.value.shr(32).toInt())
         assertEquals(0xFFEF493C.toInt(), com.example.ui.theme.NexusPalette.HotRed.value.shr(32).toInt())
-        assertEquals(0xFFB92725.toInt(), com.example.ui.theme.NexusPalette.DeepRed.value.shr(32).toInt())
-        assertEquals(0xFFFFFDF8.toInt(), com.example.ui.theme.NexusPalette.OffWhite.value.shr(32).toInt())
-        assertEquals(0xFF241A12.toInt(), com.example.ui.theme.NexusPalette.DarkLoam.value.shr(32).toInt())
+        assertEquals(0xFFDC2626.toInt(), com.example.ui.theme.NexusPalette.DeepRed.value.shr(32).toInt())
+        assertEquals(0xFFFFFFFF.toInt(), com.example.ui.theme.NexusPalette.OffWhite.value.shr(32).toInt())
+        assertEquals(0xFF1E293B.toInt(), com.example.ui.theme.NexusPalette.DarkLoam.value.shr(32).toInt())
+        val jinwoo = com.example.data.AnimeTemplateCatalog.byId("jinwoo_protocol")
+        val dossier = com.example.data.AnimeProtocolEnrichment.dossierFor(jinwoo)
+        assertTrue("Expected at least 10 protocol exercises", dossier.exercises.size >= 10)
+        assertTrue("Expected Home vs Gym variation", dossier.exercises.any { it.homeName != it.gymName })
     }
 
     @Test

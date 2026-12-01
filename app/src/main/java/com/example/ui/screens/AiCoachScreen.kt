@@ -61,6 +61,11 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.ui.graphics.Color
+import com.example.data.AiCommandPlan
 import com.example.data.AiLifeUpgradePlan
 import com.example.data.LocalIsOnline
 import com.example.i18n.LocalStrings
@@ -97,9 +102,13 @@ fun AiCoachScreen(
     val smartRecState by viewModel.smartRecState.collectAsState()
     val lifeUpgradeState by viewModel.lifeUpgradeState.collectAsState()
     val savedLifePlan by viewModel.savedLifePlan.collectAsState()
+    val oneCommandState by viewModel.oneCommandState.collectAsState()
+    val oneCommandApplying by viewModel.oneCommandApplying.collectAsState()
+    val oneCommandAppliedSummary by viewModel.oneCommandAppliedSummary.collectAsState()
 
-    // 0 = Streaming AI Chat, 1 = Real AI Life Upgrade Blueprint, 2 = Smart Workout Recommender
+    // 0 = One-Command AI, 1 = Streaming AI Chat, 2 = Real AI Life Upgrade Blueprint, 3 = Smart Workout Recommender
     var selectedTab by remember { mutableIntStateOf(0) }
+    var oneCommandInput by remember { mutableStateOf("") }
     var activeChatMode by remember { mutableStateOf("coach") } // coach, life, yoga, help
     var promptInput by remember { mutableStateOf("") }
     var recMode by remember { mutableStateOf("yoga") }
@@ -116,10 +125,10 @@ fun AiCoachScreen(
     ) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             EditorialSectionHeader(
-                eyebrow = "AI COACH • ${profile.language.uppercase()}",
-                title = "FIT NESS AI COACH",
+                eyebrow = "AI COMMAND & COACH • ${profile.trainingEnvironment.uppercase()} • ${profile.defaultRestSeconds}S REST",
+                title = "FIT NESS AI ASSISTANT",
                 action = {
-                    if (selectedTab == 0 && history.isNotEmpty()) {
+                    if (selectedTab == 1 && history.isNotEmpty()) {
                         IconButton(onClick = { viewModel.clearChatHistory() }) {
                             Icon(Icons.Default.DeleteOutline, contentDescription = "Clear conversation")
                         }
@@ -132,19 +141,25 @@ fun AiCoachScreen(
             Tab(
                 selected = selectedTab == 0,
                 onClick = { selectedTab = 0 },
-                text = { Text("AI CHAT") },
-                modifier = Modifier.testTag("tab_ai_chat")
+                text = { Text("COMMAND", maxLines = 1) },
+                modifier = Modifier.testTag("tab_one_command_ai")
             )
             Tab(
                 selected = selectedTab == 1,
                 onClick = { selectedTab = 1 },
-                text = { Text("LIFE AI") },
-                modifier = Modifier.testTag("tab_life_ai")
+                text = { Text("CHAT", maxLines = 1) },
+                modifier = Modifier.testTag("tab_ai_chat")
             )
             Tab(
                 selected = selectedTab == 2,
                 onClick = { selectedTab = 2 },
-                text = { Text("SMART REC") },
+                text = { Text("LIFE AI", maxLines = 1) },
+                modifier = Modifier.testTag("tab_life_ai")
+            )
+            Tab(
+                selected = selectedTab == 3,
+                onClick = { selectedTab = 3 },
+                text = { Text("SMART", maxLines = 1) },
                 modifier = Modifier.testTag("tab_smart_rec")
             )
         }
@@ -178,8 +193,165 @@ fun AiCoachScreen(
         }
 
         when (selectedTab) {
-            1 -> {
-                // REAL GEMINI 3.8 FLASH LIFE IMPROVEMENT BLUEPRINT GENERATOR
+            0 -> {
+                // MODULE J — ONE-COMMAND AI ASSISTANT (EXECUTE & APPLY)
+                val quickCommands = listOf(
+                    "Switch my plan to Gym mode",
+                    "Switch my plan to Home bodyweight mode",
+                    "Adjust rest timer to 45s",
+                    "Add 20 pike-ups to my routine",
+                    "Fit my workout into 20 minutes",
+                    "Activate Goku Protocol"
+                )
+                val runCmd: (Boolean) -> Unit = { autoApply ->
+                    val clean = oneCommandInput.trim()
+                    if (clean.isNotBlank()) {
+                        viewModel.runOneCommandAi(clean, autoApply = autoApply)
+                    }
+                }
+
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("one_command_ai_tab_content"),
+                    contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 36.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    item {
+                        NexusCard(
+                            variant = NexusCardVariant.Default,
+                            accentColor = MaterialTheme.colorScheme.primary,
+                            shape = RoundedCornerShape(18.dp)
+                        ) {
+                            NexusTypography.MonoLabel(
+                                text = "ONE-COMMAND AI ENGINE // LIVE APP CONTROL",
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            NexusTypography.Headline(text = "COMMAND FIT NESS IN ONE LINE")
+                            Spacer(Modifier.height(6.dp))
+                            NexusTypography.Body(
+                                text = "Type any training command — switch Home/Gym mode, change rest timers, add pike-ups or push-ups, fit workouts into 20 minutes, or switch Anime Protocols — and apply changes in one tap.",
+                                small = true
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            OutlinedTextField(
+                                value = oneCommandInput,
+                                onValueChange = { oneCommandInput = it.take(300) },
+                                label = { Text("Enter your Fit Ness command") },
+                                placeholder = { Text("e.g., Add 20 pike-ups & set rest timer to 45s") },
+                                shape = RoundedCornerShape(14.dp),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                                keyboardActions = KeyboardActions(onSend = { runCmd(false) }),
+                                minLines = 2,
+                                maxLines = 3,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("one_command_input")
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                NexusButton(
+                                    text = if (oneCommandState is AiUiState.Loading) "Thinking..." else "Plan & Preview",
+                                    onClick = { runCmd(false) },
+                                    enabled = oneCommandInput.isNotBlank() && oneCommandState !is AiUiState.Loading,
+                                    variant = NexusButtonVariant.Primary,
+                                    leadingIcon = Icons.Default.AutoAwesome,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.weight(1f),
+                                    testTag = "one_command_preview_btn"
+                                )
+                                NexusButton(
+                                    text = "Auto-Apply",
+                                    onClick = { runCmd(true) },
+                                    enabled = oneCommandInput.isNotBlank() && oneCommandState !is AiUiState.Loading,
+                                    variant = NexusButtonVariant.Secondary,
+                                    leadingIcon = Icons.Default.Bolt,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.weight(0.95f),
+                                    testTag = "one_command_auto_apply_btn"
+                                )
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            NexusTypography.MonoLabel(
+                                text = "ONE-TAP EXAMPLE COMMANDS",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                quickCommands.forEach { sample ->
+                                    FilterChip(
+                                        selected = false,
+                                        enabled = oneCommandState !is AiUiState.Loading,
+                                        onClick = {
+                                            oneCommandInput = sample
+                                            viewModel.runOneCommandAi(sample, autoApply = false)
+                                        },
+                                        label = { Text(sample) },
+                                        modifier = Modifier.testTag("one_cmd_chip_${sample.hashCode()}")
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    when (val st = oneCommandState) {
+                        is AiUiState.Loading -> item {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(20.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                                Spacer(Modifier.width(12.dp))
+                                Text("Processing your Fit Ness command...")
+                            }
+                        }
+
+                        is AiUiState.Error -> item {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
+                            ) {
+                                Column(modifier = Modifier.padding(14.dp)) {
+                                    Text(st.message, style = MaterialTheme.typography.bodyMedium)
+                                    Spacer(Modifier.height(8.dp))
+                                    OutlinedButton(onClick = { runCmd(false) }) {
+                                        Icon(Icons.Default.Refresh, contentDescription = null)
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(strings.retry)
+                                    }
+                                }
+                            }
+                        }
+
+                        is AiUiState.Success -> item {
+                            OneCommandResultCard(
+                                plan = st.data,
+                                isApplying = oneCommandApplying,
+                                appliedSummary = oneCommandAppliedSummary,
+                                onApply = { viewModel.applyOneCommandPlan(st.data) },
+                                onClear = { viewModel.clearOneCommandState() }
+                            )
+                        }
+
+                        AiUiState.Idle -> item { SafetyCharterNotice() }
+                    }
+                }
+            }
+
+            2 -> {
+                // REAL GEMINI LIFE IMPROVEMENT BLUEPRINT GENERATOR
                 val pillars = listOf(
                     "Focus & Study",
                     "Morning Discipline",
@@ -331,13 +503,13 @@ fun AiCoachScreen(
                     }
 
                     // If user got an offline error but still has a previously saved AI plan, display it below
-                    if (lifeUpgradeState is AiUiState.Error && savedLifePlan != null) {
-                        val cached = savedLifePlan!!
+                    val fallbackCached = savedLifePlan
+                    if (lifeUpgradeState is AiUiState.Error && fallbackCached != null) {
                         item {
                             LifeUpgradeBlueprintCard(
-                                plan = cached,
+                                plan = fallbackCached,
                                 isOfflineCache = true,
-                                onAddHabits = { viewModel.adoptLifeUpgradeHabits(cached) }
+                                onAddHabits = { viewModel.adoptLifeUpgradeHabits(fallbackCached) }
                             )
                         }
                     }
@@ -346,7 +518,7 @@ fun AiCoachScreen(
                 }
             }
 
-            0 -> {
+            1 -> {
                 // STREAMING AI CHAT (FITNESS COACH + LIFE MENTOR + YOGA + HELP)
                 val chatListState = rememberLazyListState()
                 val chatModes = listOf(
@@ -470,7 +642,8 @@ fun AiCoachScreen(
                         }
                     }
 
-                    if (streamingText != null) {
+                    val liveStream = streamingText
+                    if (liveStream != null) {
                         item {
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
@@ -481,13 +654,14 @@ fun AiCoachScreen(
                                 Column(modifier = Modifier.padding(14.dp)) {
                                     Text("FIT NESS AI • REPLYING", style = MaterialTheme.typography.labelSmall, color = NexusGold)
                                     Spacer(Modifier.height(4.dp))
-                                    Text(streamingText!!.ifBlank { strings.loadingAi }, style = MaterialTheme.typography.bodyMedium)
+                                    Text(liveStream.ifBlank { strings.loadingAi }, style = MaterialTheme.typography.bodyMedium)
                                 }
                             }
                         }
                     }
 
-                    if (chatError != null) {
+                    val activeChatErr = chatError
+                    if (activeChatErr != null) {
                         item {
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
@@ -496,7 +670,7 @@ fun AiCoachScreen(
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
                             ) {
                                 Column(modifier = Modifier.padding(14.dp)) {
-                                    Text(chatError!!, style = MaterialTheme.typography.bodySmall)
+                                    Text(activeChatErr, style = MaterialTheme.typography.bodySmall)
                                     if (!lastFailedPrompt.isNullOrBlank()) {
                                         Spacer(Modifier.height(8.dp))
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -823,6 +997,138 @@ private fun LifeBlueprintRow(label: String, body: String, accent: androidx.compo
         NexusTypography.MonoLabel(text = label, color = accent)
         Spacer(Modifier.height(3.dp))
         Text(body, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+private fun OneCommandResultCard(
+    plan: AiCommandPlan,
+    isApplying: Boolean,
+    appliedSummary: String?,
+    onApply: () -> Unit,
+    onClear: () -> Unit
+) {
+    val previewLines = remember(plan) { plan.actionPreviewLines() }
+    NexusCard(
+        variant = NexusCardVariant.Accent,
+        accentColor = MaterialTheme.colorScheme.primary,
+        shape = RoundedCornerShape(18.dp),
+        testTag = "one_command_result_card"
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            NexusTypography.MonoLabel(
+                text = "EXECUTABLE PLAN READY • ${plan.actionCount} ACTION${if (plan.actionCount == 1) "" else "S"}",
+                color = MaterialTheme.colorScheme.primary
+            )
+            OutlinedButton(
+                onClick = onClear,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
+            ) {
+                Text("Clear", style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = plan.summary,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold
+        )
+        if (plan.solutionSteps.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            NexusTypography.MonoLabel(text = "ACTION PLAN", color = NexusGold)
+            plan.solutionSteps.forEachIndexed { idx, step ->
+                Text(
+                    text = "${idx + 1}. $step",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(vertical = 2.dp)
+                )
+            }
+        }
+        if (previewLines.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
+            ) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    NexusTypography.MonoLabel(
+                        text = "LIVE APP CHANGES TO APPLY",
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    previewLines.forEach { line ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.PlayArrow,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = line,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (plan.improvementTips.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            NexusTypography.MonoLabel(text = "COACH TIPS", color = NexusSage)
+            plan.improvementTips.forEach { tip ->
+                Text(
+                    text = "• $tip",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 2.dp)
+                )
+            }
+        }
+        if (appliedSummary != null) {
+            Spacer(Modifier.height(12.dp))
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                color = NexusSage.copy(alpha = 0.14f),
+                border = BorderStroke(1.dp, NexusSage)
+            ) {
+                Row(
+                    modifier = Modifier.padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(Icons.Default.CheckCircle, contentDescription = null, tint = NexusSage, modifier = Modifier.size(18.dp))
+                    Text(
+                        text = appliedSummary,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
+        if (plan.actionCount > 0) {
+            Spacer(Modifier.height(12.dp))
+            NexusButton(
+                text = if (isApplying) "Applying Changes..." else "Apply All ${plan.actionCount} Changes Now",
+                onClick = onApply,
+                enabled = !isApplying,
+                variant = NexusButtonVariant.Primary,
+                fullWidth = true,
+                leadingIcon = Icons.Default.CheckCircle,
+                shape = RoundedCornerShape(12.dp),
+                testTag = "one_command_apply_now_btn"
+            )
+        }
     }
 }
 

@@ -320,14 +320,15 @@ private fun CustomRoutineBuilderContent(viewModel: NexusViewModel) {
         }
     }
 
-    if (pendingDelete != null) {
+    val deleteTarget = pendingDelete
+    if (deleteTarget != null) {
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
             title = { Text("Delete Routine?") },
-            text = { Text("Are you sure you want to delete \"${pendingDelete!!.title}\"?") },
+            text = { Text("Are you sure you want to delete \"${deleteTarget.title}\"?") },
             confirmButton = {
                 Button(onClick = {
-                    viewModel.deleteRoutine(pendingDelete!!.id)
+                    viewModel.deleteRoutine(deleteTarget.id)
                     pendingDelete = null
                 }) { Text(strings.delete) }
             },
@@ -504,9 +505,10 @@ private fun CustomRoutineBuilderContent(viewModel: NexusViewModel) {
                     Spacer(Modifier.height(14.dp))
                     Button(
                         onClick = {
-                            if (editingRoutineId != null) {
+                            val currentEditId = editingRoutineId
+                            if (currentEditId != null) {
                                 viewModel.updateRoutine(
-                                    routineId = editingRoutineId!!,
+                                    routineId = currentEditId,
                                     title = routineTitle.ifBlank { "Updated Routine" },
                                     description = routineDesc,
                                     steps = draftSteps.toList(),

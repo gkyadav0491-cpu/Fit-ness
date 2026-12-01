@@ -258,7 +258,8 @@ object WorkoutAnalyticsEngine {
         var run = 0
         var prevDay: Long? = null
         sortedDays.forEach { day ->
-            if (prevDay != null && (day - prevDay!!) in (MILLIS_PER_DAY - 3_600_000L)..(MILLIS_PER_DAY + 3_600_000L)) {
+            val previous = prevDay
+            if (previous != null && (day - previous) in (MILLIS_PER_DAY - 3_600_000L)..(MILLIS_PER_DAY + 3_600_000L)) {
                 run += 1
             } else {
                 run = 1

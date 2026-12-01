@@ -40,13 +40,10 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -74,7 +71,6 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
@@ -85,11 +81,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.credentials.CredentialManager
 import com.example.data.AnimeTemplateCatalog
 import com.example.data.AnimeWorkoutTemplate
 import com.example.data.DietCatalog
-import com.example.data.onGoogleSignInClicked
 import com.example.i18n.LocalStrings
 import com.example.ui.components.TemplateCoverArtwork
 import com.example.ui.theme.AntonFontFamily
@@ -319,6 +313,7 @@ fun LandingScreen(
     isSignedIn: Boolean,
     reducedMotion: Boolean,
     onStartJourney: () -> Unit,
+    onOpenSignIn: () -> Unit = onStartJourney,
     onOpenChapter: (String) -> Unit,
     onOpenTemplate: (String) -> Unit = { onStartJourney() },
     onOpenDiet: () -> Unit = { onStartJourney() },
@@ -463,9 +458,9 @@ fun LandingScreen(
                             modifier = Modifier.padding(horizontal = 12.dp)
                         )
                         Spacer(Modifier.height(22.dp))
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Button(
                                 onClick = onStartJourney,
@@ -476,7 +471,7 @@ fun LandingScreen(
                                     .testTag("landing_start_journey_btn")
                             ) {
                                 Text(
-                                    text = (if (isSignedIn) "OPEN APP" else strings.startJourney).uppercase(),
+                                    text = (if (isSignedIn) "OPEN APP" else "SIGN UP").uppercase(),
                                     style = EditorialMonoStyle.copy(fontWeight = FontWeight.Bold),
                                     color = NexusOffWhite
                                 )
@@ -487,6 +482,22 @@ fun LandingScreen(
                                     tint = NexusOffWhite,
                                     modifier = Modifier.size(16.dp)
                                 )
+                            }
+                            if (!isSignedIn) {
+                                OutlinedButton(
+                                    onClick = onOpenSignIn,
+                                    shape = RectangleShape,
+                                    border = BorderStroke(1.5.dp, NexusHotRed),
+                                    modifier = Modifier
+                                        .height(48.dp)
+                                        .testTag("landing_sign_in_btn")
+                                ) {
+                                    Text(
+                                        text = "SIGN IN",
+                                        style = EditorialMonoStyle.copy(fontWeight = FontWeight.Bold),
+                                        color = NexusOffWhite
+                                    )
+                                }
                             }
                             OutlinedButton(
                                 onClick = { scope.launch { listState.animateScrollToItem(2) } },
@@ -1352,146 +1363,3 @@ private fun ArtifactPrintRow(label: String, value: String) {
     }
 }
 
-/**
- * Dedicated Sign-In / Sign-Up Gate Screen powered by Jetpack Credential Manager (Google Sign-In).
- */
-@Composable
-fun AuthScreen(
-    onAuthSuccess: () -> Unit,
-    onBackToLanding: () -> Unit
-) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) {
-        runCatching { CredentialManager.create(context) }.getOrNull()
-    }
-    val strings = LocalStrings.current
-
-    var isLoading by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(NexusDarkLoam)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(24.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Surface(
-                modifier = Modifier.size(68.dp),
-                shape = RectangleShape,
-                color = NexusInk,
-                border = BorderStroke(1.5.dp, NexusHotRed)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Default.SelfImprovement,
-                        contentDescription = "fit ness emblem",
-                        tint = NexusHotRed,
-                        modifier = Modifier.size(36.dp)
-                    )
-                }
-            }
-            Spacer(Modifier.height(18.dp))
-            Text(
-                text = "SIGN IN TO NEXUS",
-                style = MaterialTheme.typography.displaySmall,
-                color = NexusOffWhite
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "Sign in with Google to keep your templates, diet habits, routines, weekly planner, XP rank, and companions synced across sessions.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = NexusCream.copy(alpha = 0.85f),
-                textAlign = TextAlign.Center
-            )
-            Spacer(Modifier.height(24.dp))
-
-            Button(
-                onClick = {
-                    val manager = credentialManager
-                    if (manager == null) {
-                        errorMessage = "Sign-in services are unavailable on this device right now. Please try again later."
-                        return@Button
-                    }
-                    isLoading = true
-                    errorMessage = null
-                    onGoogleSignInClicked(
-                        context = context,
-                        credentialManager = manager,
-                        onAuthSuccess = {
-                            isLoading = false
-                            onAuthSuccess()
-                        },
-                        onAuthError = { msg ->
-                            isLoading = false
-                            errorMessage = msg
-                        },
-                        scope = scope,
-                        onAuthCancelled = {
-                            isLoading = false
-                            errorMessage = "Sign-in was dismissed. Tap the button whenever you're ready."
-                        }
-                    )
-                },
-                enabled = !isLoading,
-                shape = RectangleShape,
-                colors = ButtonDefaults.buttonColors(containerColor = NexusHotRed),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp)
-                    .testTag("google_sign_in_button")
-            ) {
-                if (isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(22.dp),
-                        color = NexusOffWhite,
-                        strokeWidth = 2.dp
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(strings.signingIn, color = NexusOffWhite)
-                } else {
-                    Icon(Icons.AutoMirrored.Filled.Login, contentDescription = null, tint = NexusOffWhite)
-                    Spacer(Modifier.width(10.dp))
-                    Text(strings.signInWithGoogle, color = NexusOffWhite)
-                }
-            }
-
-            if (errorMessage != null) {
-                Spacer(Modifier.height(14.dp))
-                Surface(
-                    shape = RectangleShape,
-                    color = NexusDeepRed.copy(alpha = 0.25f),
-                    border = BorderStroke(1.dp, NexusHotRed)
-                ) {
-                    Text(
-                        text = errorMessage!!,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = NexusOffWhite,
-                        modifier = Modifier.padding(12.dp)
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(18.dp))
-            OutlinedButton(
-                onClick = onBackToLanding,
-                shape = RectangleShape,
-                border = BorderStroke(1.dp, NexusCream.copy(alpha = 0.55f)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .testTag("back_to_landing_button")
-            ) {
-                Text("Back to Editorial Overview", color = NexusCream)
-            }
-        }
-    }
-}

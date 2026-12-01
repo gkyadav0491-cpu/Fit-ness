@@ -29,16 +29,24 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocalDrink
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.TaskAlt
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -54,6 +62,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
@@ -64,11 +73,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.AnimePosterTemplatesCatalog
+import com.example.data.AnimeProtocolEnrichment
 import com.example.data.AnimeTemplateCatalog
 import com.example.data.AnimeWorkoutTemplate
 import com.example.data.DietCatalog
 import com.example.data.DietPlanTemplate
 import com.example.data.Exercise3DCatalog
+import com.example.data.ProtocolExerciseItem
+import com.example.ui.theme.templateVisualThemeFor
 import com.example.ui.components.CategoryPill
 import com.example.ui.components.EditorialSectionHeader
 import com.example.ui.components.Interactive3DExerciseViewer
@@ -527,6 +539,15 @@ fun TemplateDetailScreen(
     val template = remember(templateId) { AnimeTemplateCatalog.byId(templateId) }
     val pairedDiet = remember(template.pairedDietId) { DietCatalog.byId(template.pairedDietId) }
     val featured3d = remember(template.id) { Exercise3DCatalog.recommendedForTemplate(template) }
+    val templateVisual = remember(template.id) { templateVisualThemeFor(template.id) }
+    val isProtocolActive = profile.activeTemplateId.equals(template.id, ignoreCase = true)
+    val protocolDossier = remember(template.id, profile.experienceLevel, profile.defaultRestSeconds) {
+        AnimeProtocolEnrichment.dossierFor(
+            template = template,
+            experienceLevel = profile.experienceLevel,
+            defaultRestSeconds = profile.defaultRestSeconds
+        )
+    }
     var selectedTier by remember { mutableStateOf("Beginner") }
     val tiers = listOf("Beginner", "Steady", "Hero")
     val drills = when (selectedTier) {
@@ -690,9 +711,23 @@ fun TemplateDetailScreen(
             }
         }
 
-        // Primary Actions & Summary
+        // Primary Actions, Dynamic Protocol Theme Activation & Summary
         item {
             NexusTypography.Body(text = template.summary)
+            Spacer(Modifier.height(10.dp))
+            NexusButton(
+                text = if (isProtocolActive) {
+                    "Active Protocol • ${templateVisual.auraName} Aura On"
+                } else {
+                    "Activate ${template.name} Theme & Aura"
+                },
+                onClick = { viewModel.activateAnimeProtocol(template) },
+                variant = if (isProtocolActive) NexusButtonVariant.Secondary else NexusButtonVariant.Primary,
+                leadingIcon = if (isProtocolActive) Icons.Default.CheckCircle else Icons.Default.AutoAwesome,
+                fullWidth = true,
+                shape = RoundedCornerShape(12.dp),
+                testTag = "detail_activate_protocol_btn"
+            )
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 NexusButton(
@@ -713,6 +748,126 @@ fun TemplateDetailScreen(
                     modifier = Modifier.weight(1f),
                     testTag = "detail_apply_planner_btn"
                 )
+            }
+        }
+
+        // Character Power Dossier: Anime Origin, Character Story, Power Level & 4-Stat Bars
+        item {
+            EditorialSectionHeader(
+                eyebrow = "ANIME ORIGIN // ${protocolDossier.animeOrigin.uppercase()}",
+                title = "${protocolDossier.characterName.uppercase()} POWER DOSSIER"
+            )
+            Spacer(Modifier.height(8.dp))
+            NexusCard(
+                variant = NexusCardVariant.Accent,
+                accentColor = templateVisual.accent,
+                shape = RoundedCornerShape(18.dp),
+                testTag = "protocol_character_dossier_card"
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = templateVisual.accent.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, templateVisual.accent.copy(alpha = 0.45f))
+                    ) {
+                        Text(
+                            text = protocolDossier.animeOrigin,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = templateVisual.accent,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = templateVisual.secondaryAccent.copy(alpha = 0.14f)
+                    ) {
+                        Text(
+                            text = templateVisual.auraName,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = templateVisual.secondaryAccent,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = protocolDossier.powerLevelLabel,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = templateVisual.accent
+                )
+                Spacer(Modifier.height(6.dp))
+                NexusTypography.Body(text = protocolDossier.characterStory, small = true)
+                Spacer(Modifier.height(10.dp))
+                ProtocolPowerStatBar("STRENGTH", protocolDossier.stats.strength, templateVisual.accent)
+                Spacer(Modifier.height(6.dp))
+                ProtocolPowerStatBar("SPEED", protocolDossier.stats.speed, templateVisual.secondaryAccent)
+                Spacer(Modifier.height(6.dp))
+                ProtocolPowerStatBar("ENDURANCE", protocolDossier.stats.endurance, NexusSage)
+                Spacer(Modifier.height(6.dp))
+                ProtocolPowerStatBar("WILLPOWER", protocolDossier.stats.willpower, NexusGold)
+                Spacer(Modifier.height(10.dp))
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = protocolDossier.powerRankScaleNote,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
+            }
+        }
+
+        // Complete 10+ Exercise Blueprint (Home vs Gym Adaptable)
+        item {
+            val env = profile.trainingEnvironment
+            EditorialSectionHeader(
+                eyebrow = "${protocolDossier.exercises.size} EXERCISES • ${env.uppercase()} MODE • ${profile.defaultRestSeconds}S REST",
+                title = "FULL TRAINING BLUEPRINT"
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FilterChip(
+                    selected = env != "gym",
+                    onClick = { viewModel.updateSettings(mapOf("trainingEnvironment" to "home")) },
+                    leadingIcon = { Icon(Icons.Default.Home, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    label = { Text("Home (Bodyweight)") },
+                    modifier = Modifier.testTag("blueprint_mode_home")
+                )
+                FilterChip(
+                    selected = env == "gym",
+                    onClick = { viewModel.updateSettings(mapOf("trainingEnvironment" to "gym")) },
+                    leadingIcon = { Icon(Icons.Default.FitnessCenter, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    label = { Text("Gym (Equipment)") },
+                    modifier = Modifier.testTag("blueprint_mode_gym")
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                protocolDossier.exercises.forEachIndexed { idx, ex ->
+                    ProtocolExerciseBlueprintCard(
+                        index = idx + 1,
+                        exercise = ex,
+                        trainingEnvironment = env,
+                        accent = templateVisual.accent,
+                        onOpen3D = { ex.mapped3dExerciseId?.let(onOpen3DExercise) },
+                        onComplete = { viewModel.completeProtocolExercise(template.name, ex) }
+                    )
+                }
             }
         }
 
@@ -1188,5 +1343,208 @@ private fun DietPlanCard(
             shape = RectangleShape,
             testTag = "add_diet_habits_${plan.id}"
         )
+    }
+}
+
+@Composable
+private fun ProtocolPowerStatBar(
+    label: String,
+    value: Int,
+    accent: Color
+) {
+    val clamped = value.coerceIn(0, 100)
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            NexusTypography.MonoLabel(
+                text = label,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            NexusTypography.MonoLabel(
+                text = "$clamped / 100",
+                color = accent
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        LinearProgressIndicator(
+            progress = { clamped / 100f },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(7.dp)
+                .clip(RoundedCornerShape(999.dp)),
+            color = accent,
+            trackColor = accent.copy(alpha = 0.16f)
+        )
+    }
+}
+
+@Composable
+private fun ProtocolExerciseBlueprintCard(
+    index: Int,
+    exercise: ProtocolExerciseItem,
+    trainingEnvironment: String,
+    accent: Color,
+    onOpen3D: () -> Unit,
+    onComplete: () -> Unit
+) {
+    val displayTitle = exercise.displayName(trainingEnvironment)
+    val indexLabel = index.toString().padStart(2, '0')
+    var completedInSession by remember(exercise.id, trainingEnvironment) { mutableStateOf(false) }
+
+    NexusCard(
+        variant = if (completedInSession) NexusCardVariant.Tonal else NexusCardVariant.Default,
+        accentColor = accent,
+        shape = RoundedCornerShape(16.dp),
+        testTag = "protocol_exercise_card_${exercise.id}"
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = accent.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, accent.copy(alpha = 0.35f))
+                ) {
+                    NexusTypography.MonoLabel(
+                        text = indexLabel,
+                        color = accent,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+                NexusTypography.MonoLabel(
+                    text = exercise.typeLabel.uppercase(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = NexusGold.copy(alpha = 0.16f),
+                border = BorderStroke(1.dp, NexusGold.copy(alpha = 0.45f))
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Bolt,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Spacer(Modifier.width(3.dp))
+                    NexusTypography.MonoLabel(
+                        text = "+${exercise.xpReward} XP",
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = displayTitle,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.height(4.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+            ) {
+                Text(
+                    text = "${exercise.sets} sets × ${exercise.reps}",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Timer,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = "Rest ${exercise.restSeconds}s",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = "Target: ${exercise.targetMuscle}",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = accent
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = exercise.formCue,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (exercise.mapped3dExerciseId != null) {
+                NexusButton(
+                    text = "3D Form",
+                    onClick = onOpen3D,
+                    variant = NexusButtonVariant.Outlined,
+                    size = NexusButtonSize.Compact,
+                    leadingIcon = Icons.Default.ViewInAr,
+                    shape = RoundedCornerShape(10.dp),
+                    testTag = "protocol_ex_3d_${exercise.id}"
+                )
+            }
+            NexusButton(
+                text = if (completedInSession) "Logged (+${exercise.xpReward} XP)" else "Complete (+${exercise.xpReward} XP)",
+                onClick = {
+                    completedInSession = true
+                    onComplete()
+                },
+                variant = if (completedInSession) NexusButtonVariant.Secondary else NexusButtonVariant.Primary,
+                size = NexusButtonSize.Compact,
+                leadingIcon = Icons.Default.CheckCircle,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(1f),
+                testTag = "protocol_ex_done_${exercise.id}"
+            )
+        }
     }
 }

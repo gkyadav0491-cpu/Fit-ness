@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CloudDone
@@ -51,7 +53,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -84,6 +88,7 @@ fun TopStatusAppInfoBar(
     val appName = stringResource(id = R.string.app_name)
     val versionLabel = "v${BuildConfig.VERSION_NAME}"
     val syncColor = if (isOnline) NexusSage else NexusHotRed
+    val brandAccent = NexusTheme.templateTheme.accent
 
     Surface(
         modifier = modifier
@@ -100,43 +105,51 @@ fun TopStatusAppInfoBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = 50.dp)
                     .padding(horizontal = 12.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                // Left: Subtle App Info Badge (tappable to expand full App & Sync details)
+                // Left: Fit Ness Brand Logo & App Info Badge
                 Surface(
                     modifier = Modifier
                         .weight(1f, fill = false)
-                        .heightIn(min = 40.dp)
+                        .heightIn(min = 42.dp)
                         .clickable { expanded = !expanded }
                         .testTag("app_info_badge_btn"),
-                    shape = RectangleShape,
+                    shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     border = BorderStroke(
                         1.dp,
-                        if (expanded) NexusHotRed else NexusTheme.colors.cardBorder
+                        if (expanded) brandAccent else NexusTheme.colors.cardBorder
                     )
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Box(
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_fit_ness_brand_logo),
+                            contentDescription = "Fit Ness brand icon",
+                            contentScale = ContentScale.Crop,
                             modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(syncColor)
+                                .size(24.dp)
+                                .clip(RoundedCornerShape(6.dp))
                         )
                         Text(
                             text = appName,
                             style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(syncColor)
                         )
                         Icon(
                             imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
@@ -163,7 +176,7 @@ fun TopStatusAppInfoBar(
                         Icon(
                             imageVector = Icons.Default.Schedule,
                             contentDescription = "Open Daily Timetable",
-                            tint = NexusHotRed,
+                            tint = brandAccent,
                             modifier = Modifier.size(21.dp)
                         )
                     }

@@ -65,6 +65,10 @@ service cloud.firestore {
              (!('fitnessGoal' in data) || (data.fitnessGoal is string && data.fitnessGoal in ['', 'build_strength', 'improve_endurance', 'flexibility_mobility', 'steady_weight', 'lean_tone', 'daily_consistency'])) &&
              (!('goalSummary' in data) || (data.goalSummary is string && data.goalSummary.size() <= 160)) &&
              (!('weeklySessionsGoal' in data) || (data.weeklySessionsGoal is int && data.weeklySessionsGoal >= 1 && data.weeklySessionsGoal <= 14)) &&
+             (!('trainingEnvironment' in data) || (data.trainingEnvironment is string && data.trainingEnvironment in ['home', 'gym'])) &&
+             (!('activeTemplateId' in data) || (data.activeTemplateId is string && data.activeTemplateId.size() <= 64)) &&
+             (!('preferredWorkoutDays' in data) || (data.preferredWorkoutDays is list && data.preferredWorkoutDays.size() <= 7 && (data.preferredWorkoutDays.size() == 0 || data.preferredWorkoutDays[0] is string))) &&
+             (!('defaultRestSeconds' in data) || (data.defaultRestSeconds is int && data.defaultRestSeconds >= 15 && data.defaultRestSeconds <= 180)) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -209,6 +213,7 @@ service cloud.firestore {
                          'checkInDates', 'onboardingDone',
                          'darkMode', 'reducedMotion', 'remindersEnabled', 'avoidMovements',
                          'heightCm', 'targetWeightKg', 'fitnessGoal', 'goalSummary', 'weeklySessionsGoal',
+                         'trainingEnvironment', 'activeTemplateId', 'preferredWorkoutDays', 'defaultRestSeconds',
                          'createdAt', 'updatedAt'
                        ]);
 
@@ -226,6 +231,7 @@ service cloud.firestore {
                              'checkInDates', 'onboardingDone',
                              'darkMode', 'reducedMotion', 'remindersEnabled', 'avoidMovements',
                              'heightCm', 'targetWeightKg', 'fitnessGoal', 'goalSummary', 'weeklySessionsGoal',
+                             'trainingEnvironment', 'activeTemplateId', 'preferredWorkoutDays', 'defaultRestSeconds',
                              'updatedAt'
                            ])
                          )

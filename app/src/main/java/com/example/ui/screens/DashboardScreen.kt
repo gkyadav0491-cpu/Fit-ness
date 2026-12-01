@@ -35,10 +35,12 @@ import androidx.compose.material.icons.filled.DesktopWindows
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Forum
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Nightlight
 import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.Spa
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -84,6 +86,7 @@ import com.example.ui.theme.NexusGold
 import com.example.ui.theme.NexusHotRed
 import com.example.ui.theme.NexusSage
 import com.example.ui.theme.NexusSky
+import com.example.ui.theme.NexusTheme
 import com.example.viewmodel.NexusViewModel
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -206,6 +209,93 @@ fun DashboardScreen(
             }
         }
 
+        // 1A. Active Fit Ness Protocol, Home/Gym Toggle & One-Command AI Quick Strip
+        item {
+            val activeProtocol = remember(profile.activeTemplateId) {
+                AnimeTemplateCatalog.byId(profile.activeTemplateId)
+            }
+            val activeTheme = NexusTheme.templateTheme
+            val isGym = profile.trainingEnvironment == "gym"
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.5.dp, activeTheme.accent.copy(alpha = 0.55f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("dashboard_active_protocol_card")
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "ACTIVE PROTOCOL • ${activeTheme.auraName.uppercase()}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = activeTheme.accent
+                            )
+                            Text(
+                                text = activeProtocol.name,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "${if (isGym) "Gym Equipment" else "Home Bodyweight"} • ${profile.preferredDurationMin}m • ${profile.defaultRestSeconds}s rest • 11 exercises",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        FilterChip(
+                            selected = isGym,
+                            onClick = {
+                                val nextEnv = if (isGym) "home" else "gym"
+                                viewModel.updateSettings(mapOf("trainingEnvironment" to nextEnv))
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = if (isGym) Icons.Default.FitnessCenter else Icons.Default.Home,
+                                    contentDescription = "Toggle Home or Gym mode",
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            label = { Text(if (isGym) "Gym" else "Home") },
+                            modifier = Modifier.testTag("dashboard_env_toggle_chip")
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = { onOpenTemplateDetail(activeProtocol.id) },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = activeTheme.accent),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                                .testTag("dashboard_open_active_protocol_btn")
+                        ) {
+                            Text("Start 11-Move Blueprint", fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(
+                            onClick = onOpenAiCoach,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .height(46.dp)
+                                .testTag("dashboard_quick_one_command_btn")
+                        ) {
+                            Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("AI Cmd")
+                        }
+                    }
+                }
+            }
+        }
+
         // 1B. Visual Anime Character Journey & Evolution Progress
         item {
             AnimeCharacterJourneyCard(
@@ -219,11 +309,12 @@ fun DashboardScreen(
             )
         }
 
-        // 2. Rank & XP Progress
+        // 2. Rank & XP Progress (with 3D Core Badge & Per-Protocol Gradient Bar)
         item {
             RankProgressStrip(
                 totalXp = profile.totalXp,
                 language = profile.language,
+                reducedMotion = profile.reducedMotion,
                 modifier = Modifier
                     .clickable { onOpenRanks() }
                     .testTag("dashboard_rank_card")

@@ -1,6 +1,6 @@
 {
-  "name": "fit ness",
-  "description": "AI-powered fitness, yoga, recovery, and anime-inspired wellness RPG with Gemini coaching, custom routines, weekly planning, character evolution, and cloud sync.",
+  "name": "Fit Ness",
+  "description": "Fit Ness — AI-powered home & gym fitness, anime training protocols, 3D exercise models, One-Command AI coach, and cloud-synced RPG progression.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

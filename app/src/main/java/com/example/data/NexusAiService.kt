@@ -122,6 +122,250 @@ data class AiDailyWorkoutPlan(
     val blocks: List<AiWorkoutBlock>
 )
 
+data class AiPlannedDayItem(
+    val dayOfWeek: String,
+    val title: String,
+    val category: String,
+    val durationMin: Int,
+    val restDay: Boolean
+)
+
+data class AiCommandPlan(
+    val originalCommand: String,
+    val summary: String,
+    val solutionSteps: List<String>,
+    val improvementTips: List<String>,
+    val setDailyCheckIn: String? = null,
+    val updateFitnessGoal: String? = null,
+    val updateGoalSummary: String? = null,
+    val updateWeeklySessionsGoal: Int? = null,
+    val updatePreferredDurationMin: Int? = null,
+    val updateTrainingEnvironment: String? = null,
+    val updateDefaultRestSeconds: Int? = null,
+    val updateActiveTemplateId: String? = null,
+    val updateLanguage: String? = null,
+    val updateDarkMode: Boolean? = null,
+    val createRoutine: AiRoutineDraft? = null,
+    val addWeeklyPlanItems: List<AiPlannedDayItem> = emptyList(),
+    val addDailyTasks: List<AiDailyTaskDraft> = emptyList()
+) {
+    val actionCount: Int
+        get() = listOfNotNull(
+            setDailyCheckIn,
+            updateFitnessGoal,
+            updateGoalSummary,
+            updateWeeklySessionsGoal,
+            updatePreferredDurationMin,
+            updateTrainingEnvironment,
+            updateDefaultRestSeconds,
+            updateActiveTemplateId,
+            updateLanguage,
+            updateDarkMode,
+            createRoutine
+        ).size + addWeeklyPlanItems.size + addDailyTasks.size
+
+    fun actionPreviewLines(): List<String> = buildList {
+        setDailyCheckIn?.let { add("Set Today's Energy Check-In → ${it.replace('_', ' ').uppercase()}") }
+        updateTrainingEnvironment?.let { add("Switch Training Mode → ${if (it == "gym") "Gym (Full Equipment)" else "Home (Bodyweight)"}") }
+        updateDefaultRestSeconds?.let { add("Adjust Rest Timer → ${it}s between sets") }
+        updateActiveTemplateId?.let { add("Activate Anime Protocol → ${AnimeTemplateCatalog.byId(it).name}") }
+        updateFitnessGoal?.let { add("Update Fitness Goal → ${it.replace('_', ' ').replaceFirstChar { c -> c.uppercase() }}") }
+        updateGoalSummary?.let { add("Save Goal Statement → \"$it\"") }
+        updateWeeklySessionsGoal?.let { add("Set Weekly Target → $it sessions / week") }
+        updatePreferredDurationMin?.let { add("Set Session Duration → $it min") }
+        updateLanguage?.let { add("Switch App Language → ${if (it == "hi") "Hindi (हिन्दी)" else "English"}") }
+        updateDarkMode?.let { add("Switch Appearance → ${if (it) "Dark Mode" else "Light Mode"}") }
+        createRoutine?.let { add("Save Custom Routine → \"${it.title}\" (${it.steps.size} steps)") }
+        if (addWeeklyPlanItems.isNotEmpty()) {
+            add("Schedule ${addWeeklyPlanItems.size} Weekly Planner session${if (addWeeklyPlanItems.size == 1) "" else "s"} (${addWeeklyPlanItems.joinToString { it.dayOfWeek }})")
+        }
+        if (addDailyTasks.isNotEmpty()) {
+            add("Add ${addDailyTasks.size} Daily Improvement Task${if (addDailyTasks.size == 1) "" else "s"} (+${addDailyTasks.sumOf { it.xpReward }} XP)")
+        }
+    }
+}
+
+private val ALLOWED_DAYS = setOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
+private val ALLOWED_PLANNER_CATS = setOf("yoga", "fitness", "endurance", "recovery", "rest")
+private val ALLOWED_ROUTINE_CATS = setOf("yoga", "fitness", "endurance", "recovery")
+private val ALLOWED_TASK_CATS = setOf("yoga", "fitness", "endurance", "recovery", "wellness")
+private val ALLOWED_CHECKINS = setOf("steady", "low_energy", "gentle", "rest")
+private val ALLOWED_FITNESS_GOALS = setOf(
+    "build_strength",
+    "improve_endurance",
+    "flexibility_mobility",
+    "steady_weight",
+    "lean_tone",
+    "daily_consistency"
+)
+
+/**
+ * Pure, unit-testable parser and Firestore-rules sanitizer for One-Command AI responses.
+ * Ensures every generated action strictly conforms to `firestore.rules` bounds and allowlists.
+ */
+internal fun parseAndSanitizeOneCommandJson(command: String, raw: String): AiCommandPlan {
+    val cleaned = raw.trim()
+        .removePrefix("```json")
+        .removePrefix("```")
+        .removeSuffix("```")
+        .trim()
+    val start = cleaned.indexOf('{')
+    val end = cleaned.lastIndexOf('}')
+    val payload = if (start >= 0 && end > start) cleaned.substring(start, end + 1) else cleaned
+    val json = JSONObject(payload)
+
+    val summary = json.optString("summary", "").trim().take(320)
+        .ifBlank { "Here is a tailored improvement plan for your request." }
+
+    val stepsArr = json.optJSONArray("solutionSteps")
+    val solutionSteps = buildList {
+        if (stepsArr != null) {
+            for (i in 0 until stepsArr.length().coerceAtMost(6)) {
+                val s = stepsArr.optString(i, "").trim().take(200)
+                if (s.isNotBlank()) add(s)
+            }
+        }
+    }
+
+    val tipsArr = json.optJSONArray("improvementTips")
+    val improvementTips = buildList {
+        if (tipsArr != null) {
+            for (i in 0 until tipsArr.length().coerceAtMost(5)) {
+                val t = tipsArr.optString(i, "").trim().take(200)
+                if (t.isNotBlank()) add(t)
+            }
+        }
+    }
+
+    val rawCheckIn = json.optString("setDailyCheckIn", "").trim().lowercase()
+    val setDailyCheckIn = rawCheckIn.takeIf { it in ALLOWED_CHECKINS }
+
+    val rawGoal = json.optString("updateFitnessGoal", "").trim().lowercase()
+    val updateFitnessGoal = rawGoal.takeIf { it in ALLOWED_FITNESS_GOALS }
+
+    val rawGoalSummary = json.optString("updateGoalSummary", "").trim().take(160)
+    val updateGoalSummary = rawGoalSummary.takeIf { it.isNotBlank() }
+
+    val rawWeekly = json.optInt("updateWeeklySessionsGoal", 0)
+    val updateWeeklySessionsGoal = rawWeekly.takeIf { it in 1..14 }
+
+    val rawDuration = json.optInt("updatePreferredDurationMin", 0)
+    val updatePreferredDurationMin = rawDuration.takeIf { it in 5..90 }
+
+    val rawEnv = json.optString("updateTrainingEnvironment", "").trim().lowercase()
+    val updateTrainingEnvironment = rawEnv.takeIf { it == "home" || it == "gym" }
+
+    val rawRest = json.optInt("updateDefaultRestSeconds", 0)
+    val updateDefaultRestSeconds = rawRest.takeIf { it in 15..180 }
+
+    val rawTemplate = json.optString("updateActiveTemplateId", "").trim().lowercase()
+    val updateActiveTemplateId = rawTemplate
+        .takeIf { it.isNotBlank() && it != "none" && AnimeTemplateCatalog.templates.any { t -> t.id.equals(it, ignoreCase = true) } }
+
+    val rawLang = json.optString("updateLanguage", "").trim().lowercase()
+    val updateLanguage = rawLang.takeIf { it == "en" || it == "hi" }
+
+    val rawTheme = json.optString("updateTheme", "").trim().lowercase()
+    val updateDarkMode = when (rawTheme) {
+        "dark" -> true
+        "light" -> false
+        else -> null
+    }
+
+    val routineObj = json.optJSONObject("createRoutine")
+    val createRoutine = if (routineObj != null && routineObj.optBoolean("enabled", false)) {
+        val rTitle = routineObj.optString("title", "").trim().take(100)
+        val rDesc = routineObj.optString("description", "").trim().take(400)
+        val rDaysArr = routineObj.optJSONArray("preferredDays")
+        val rDays = buildList {
+            if (rDaysArr != null) {
+                for (i in 0 until rDaysArr.length().coerceAtMost(7)) {
+                    val d = rDaysArr.optString(i, "").trim().uppercase()
+                    if (d in ALLOWED_DAYS && d !in this) add(d)
+                }
+            }
+        }.ifEmpty { listOf("MON", "WED", "FRI") }
+
+        val rStepsArr = routineObj.optJSONArray("steps")
+        val rSteps = buildList {
+            if (rStepsArr != null) {
+                for (i in 0 until rStepsArr.length().coerceAtMost(12)) {
+                    val so = rStepsArr.optJSONObject(i) ?: continue
+                    val st = so.optString("title", "").trim().take(100)
+                    if (st.isBlank()) continue
+                    val cat = so.optString("category", "fitness").trim().lowercase()
+                        .let { if (it in ALLOWED_ROUTINE_CATS) it else "fitness" }
+                    val rest = so.optBoolean("restDay", false)
+                    val dur = if (rest) 0 else so.optInt("durationMin", 15).coerceIn(1, 90)
+                    add(RoutineStep(title = st, category = cat, durationMin = dur, restDay = rest))
+                }
+            }
+        }
+        if (rTitle.isNotBlank() && rSteps.isNotEmpty()) {
+            AiRoutineDraft(
+                title = rTitle,
+                description = rDesc,
+                preferredDays = rDays,
+                steps = rSteps
+            )
+        } else null
+    } else null
+
+    val plannerArr = json.optJSONArray("addWeeklyPlanItems")
+    val addWeeklyPlanItems = buildList {
+        if (plannerArr != null) {
+            for (i in 0 until plannerArr.length().coerceAtMost(7)) {
+                val po = plannerArr.optJSONObject(i) ?: continue
+                val day = po.optString("dayOfWeek", "").trim().uppercase()
+                val title = po.optString("title", "").trim().take(100)
+                if (day !in ALLOWED_DAYS || title.isBlank()) continue
+                val rest = po.optBoolean("restDay", false)
+                val rawCat = po.optString("category", if (rest) "rest" else "fitness").trim().lowercase()
+                val cat = if (rawCat in ALLOWED_PLANNER_CATS) rawCat else if (rest) "rest" else "fitness"
+                val dur = if (rest) 0 else po.optInt("durationMin", 20).coerceIn(5, 180)
+                add(AiPlannedDayItem(dayOfWeek = day, title = title, category = cat, durationMin = dur, restDay = rest))
+            }
+        }
+    }
+
+    val tasksArr = json.optJSONArray("addDailyTasks")
+    val addDailyTasks = buildList {
+        if (tasksArr != null) {
+            for (i in 0 until tasksArr.length().coerceAtMost(5)) {
+                val to = tasksArr.optJSONObject(i) ?: continue
+                val title = to.optString("title", "").trim().take(120)
+                if (title.isBlank()) continue
+                val desc = to.optString("description", "").trim().take(300)
+                val rawCat = to.optString("category", "wellness").trim().lowercase()
+                val cat = if (rawCat in ALLOWED_TASK_CATS) rawCat else "wellness"
+                val est = to.optInt("estimatedMin", 10).coerceIn(1, 120)
+                val xp = to.optInt("xpReward", 25).coerceIn(10, 80)
+                add(AiDailyTaskDraft(title = title, description = desc, category = cat, estimatedMin = est, xpReward = xp))
+            }
+        }
+    }
+
+    return AiCommandPlan(
+        originalCommand = command.trim(),
+        summary = summary,
+        solutionSteps = solutionSteps,
+        improvementTips = improvementTips,
+        setDailyCheckIn = setDailyCheckIn,
+        updateFitnessGoal = updateFitnessGoal,
+        updateGoalSummary = updateGoalSummary,
+        updateWeeklySessionsGoal = updateWeeklySessionsGoal,
+        updatePreferredDurationMin = updatePreferredDurationMin,
+        updateTrainingEnvironment = updateTrainingEnvironment,
+        updateDefaultRestSeconds = updateDefaultRestSeconds,
+        updateActiveTemplateId = updateActiveTemplateId,
+        updateLanguage = updateLanguage,
+        updateDarkMode = updateDarkMode,
+        createRoutine = createRoutine,
+        addWeeklyPlanItems = addWeeklyPlanItems,
+        addDailyTasks = addDailyTasks
+    )
+}
+
 class NexusAiService {
 
     private val safetySystemPreamble = """
@@ -390,6 +634,72 @@ class NexusAiService {
 
     private val dailyWorkoutPlanModel by lazy { buildSchemaModel(PRIMARY_MODEL_NAME, dailyWorkoutPlanSchema) }
     private val dailyWorkoutPlanFallbackModel by lazy { buildSchemaModel(FALLBACK_MODEL_NAME, dailyWorkoutPlanSchema) }
+
+    private val oneCommandSchema = Schema.obj(
+        properties = mapOf(
+            "summary" to Schema.string("Clear 1-2 sentence direct answer and diagnosis of the user's command or problem"),
+            "solutionSteps" to Schema.array(Schema.string(), "2 to 4 concrete, actionable steps that solve the user's request right now"),
+            "improvementTips" to Schema.array(Schema.string(), "2 to 3 practical improvement tips tailored to the user's fitness, consistency, recovery, or daily habits"),
+            "setDailyCheckIn" to Schema.enumeration(listOf("none", "steady", "low_energy", "gentle", "rest"), "Use 'none' unless updating today's energy check-in"),
+            "updateFitnessGoal" to Schema.enumeration(
+                listOf("none", "build_strength", "improve_endurance", "flexibility_mobility", "steady_weight", "lean_tone", "daily_consistency"),
+                "Use 'none' unless the command asks to change their fitness goal"
+            ),
+            "updateGoalSummary" to Schema.string("Optional short personal goal summary (max 140 chars), or empty string if unchanged"),
+            "updateWeeklySessionsGoal" to Schema.integer("Weekly session goal 1..14, or 0 if unchanged"),
+            "updatePreferredDurationMin" to Schema.integer("Preferred workout length 5..90 min, or 0 if unchanged"),
+            "updateTrainingEnvironment" to Schema.enumeration(listOf("none", "home", "gym"), "Use 'home' or 'gym' when user asks to switch between Home and Gym mode, otherwise 'none'"),
+            "updateDefaultRestSeconds" to Schema.integer("Default rest timer between sets in seconds (15..180), or 0 if unchanged"),
+            "updateActiveTemplateId" to Schema.string("Anime template id (e.g. 'jinwoo_protocol', 'toji_protocol', 'baki_protocol', 'goku_protocol', 'saitama_protocol', 'gojo_protocol', 'mikasa_protocol', 'zoro_protocol') if user asks to switch protocol, else empty string"),
+            "updateLanguage" to Schema.enumeration(listOf("none", "en", "hi"), "Use 'none' unless the user asks to switch to English or Hindi"),
+            "updateTheme" to Schema.enumeration(listOf("none", "dark", "light"), "Use 'none' unless the user asks to switch dark/light mode"),
+            "createRoutine" to Schema.obj(
+                properties = mapOf(
+                    "enabled" to Schema.boolean("True only when creating a new custom routine directly fulfills the user's command"),
+                    "title" to Schema.string("Routine title (max 80 chars)"),
+                    "description" to Schema.string("Short supportive description"),
+                    "preferredDays" to Schema.array(Schema.enumeration(listOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"))),
+                    "steps" to Schema.array(
+                        Schema.obj(
+                            properties = mapOf(
+                                "title" to Schema.string("Step title"),
+                                "category" to Schema.enumeration(listOf("yoga", "fitness", "endurance", "recovery")),
+                                "durationMin" to Schema.integer("Minutes (0 for rest day)"),
+                                "restDay" to Schema.boolean("True for rest/recovery day")
+                            )
+                        )
+                    )
+                )
+            ),
+            "addWeeklyPlanItems" to Schema.array(
+                Schema.obj(
+                    properties = mapOf(
+                        "dayOfWeek" to Schema.enumeration(listOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")),
+                        "title" to Schema.string("Planned session title"),
+                        "category" to Schema.enumeration(listOf("yoga", "fitness", "endurance", "recovery", "rest")),
+                        "durationMin" to Schema.integer("Minutes (0 for rest day)"),
+                        "restDay" to Schema.boolean("True for rest day")
+                    )
+                ),
+                "0 to 5 weekly planner sessions to schedule if the user asks for a schedule/plan"
+            ),
+            "addDailyTasks" to Schema.array(
+                Schema.obj(
+                    properties = mapOf(
+                        "title" to Schema.string("Short actionable task title"),
+                        "description" to Schema.string("Clear 1-sentence instruction"),
+                        "category" to Schema.enumeration(listOf("yoga", "fitness", "endurance", "recovery", "wellness")),
+                        "estimatedMin" to Schema.integer("Minutes between 2 and 45"),
+                        "xpReward" to Schema.integer("XP between 15 and 60")
+                    )
+                ),
+                "1 to 3 actionable daily tasks to help solve & apply the user's command today"
+            )
+        )
+    )
+
+    private val oneCommandModel by lazy { buildSchemaModel(PRIMARY_MODEL_NAME, oneCommandSchema) }
+    private val oneCommandFallbackModel by lazy { buildSchemaModel(FALLBACK_MODEL_NAME, oneCommandSchema) }
 
     // MODULE A (Coach), LIFE (Life Improvement Mentor), C (Yoga Assistant), G (App Help) — Streaming chat
     fun streamCoachReply(
@@ -898,4 +1208,69 @@ class NexusAiService {
             Result.failure(formatAiError("Daily Workout Planner AI", e))
         }
     }
+
+    // MODULE J — One-Command AI (Diagnose, Solve, Improve & Generate Executable App Actions)
+    suspend fun executeOneCommandAi(
+        command: String,
+        profile: UserProfile,
+        sessions: List<CompletedSession>,
+        routines: List<CustomRoutine>,
+        tasks: List<DailyTask>
+    ): Result<AiCommandPlan> {
+        val cleanCmd = command.trim().take(500)
+        if (cleanCmd.isBlank()) {
+            return Result.failure(Exception("Please enter a command or question first."))
+        }
+        return try {
+            val langNote = if (profile.language == "hi") {
+                "Write summary, solutionSteps, improvementTips, routine/planner/task titles and descriptions in natural Hindi (Devanagari script) unless the user specifically asked to switch to English."
+            } else {
+                "Write summary, solutionSteps, improvementTips, routine/planner/task titles and descriptions in clear, energetic English unless the user writes in Hindi or asks to switch to Hindi."
+            }
+            val recentTitles = sessions.take(5).joinToString { "${it.title} (${it.durationMin}m)" }.ifBlank { "none yet" }
+            val pendingTasksCount = tasks.count { it.status == "pending" }
+            val prompt = """
+                You are the Fit Ness One-Command AI Engine. The user typed a single command or problem to solve AND apply directly inside their app:
+                USER COMMAND: "$cleanCmd"
+
+                CURRENT USER STATE:
+                - Alias: ${profile.displayName} | Total XP: ${profile.totalXp} | Rank: ${RankSystem.rankForXp(profile.totalXp).name}
+                - Training Mode: ${profile.trainingEnvironment.uppercase()} | Default Rest Timer: ${profile.defaultRestSeconds}s
+                - Active Anime Protocol: ${profile.activeTemplateId} (${AnimeTemplateCatalog.byId(profile.activeTemplateId).name})
+                - Language: ${profile.language} | Dark Mode: ${profile.darkMode}
+                - Experience: ${profile.experienceLevel} | Preferred duration: ${profile.preferredDurationMin} min
+                - Current fitness goal: ${profile.fitnessGoal.ifBlank { "not set" }} (${profile.goalSummary.ifBlank { "no summary" }})
+                - Weekly session target: ${profile.weeklySessionsGoal} | Preferred days: ${profile.preferredWorkoutDays.joinToString()}
+                - Today's check-in: ${profile.dailyCheckIn.ifBlank { "not set" }}
+                - Movements to avoid: ${profile.avoidMovements.ifBlank { "none" }}
+                - Total completed sessions: ${sessions.size} | Recent: $recentTitles
+                - Saved routines: ${routines.size} | Pending daily tasks: $pendingTasksCount
+
+                EXECUTION RULES:
+                1. Directly answer/solve the user's command in `summary` + 2-4 crisp `solutionSteps` + 2-3 practical `improvementTips`.
+                2. Populate ONLY the executable app actions that genuinely apply the user's request (set unused enum fields to "none", unused integers to 0, unused strings to "", createRoutine.enabled to false, and unused arrays to []).
+                3. If user asks to switch to Home or Gym mode (e.g. "Switch my plan to Gym mode"), set `updateTrainingEnvironment` to "gym" or "home".
+                4. If user asks to adjust rest timer (e.g. "Adjust rest timer to 45s" or "60 seconds rest"), set `updateDefaultRestSeconds` (15..180).
+                5. If user asks to fit workout into X minutes (e.g. "Fit my workout into 20 minutes"), set `updatePreferredDurationMin` to X AND optionally create a matching routine/tasks.
+                6. If user asks to add a specific exercise (e.g. "Add 20 pike-ups to my routine"), add it directly in `addDailyTasks` AND/OR `createRoutine` with clear sets/reps.
+                7. If user asks to switch Anime Protocol (Jinwoo, Toji, Baki, Goku, Saitama, Gojo, Mikasa, Zoro), set `updateActiveTemplateId`.
+                8. Keep everything teen-safe, zero-guilt, non-medical, and beginner-adaptable.
+                $langNote
+            """.trimIndent()
+
+            val response = generateWithFallback(oneCommandModel, oneCommandFallbackModel, prompt)
+            val raw = response.text ?: throw IllegalStateException("Empty One-Command AI response.")
+            val plan = parseAndSanitizeOneCommandJson(cleanCmd, raw)
+            Result.success(plan)
+        } catch (e: TimeoutCancellationException) {
+            Log.e(AI_TAG, "One-Command AI timed out", e)
+            Result.failure(Exception("One-Command AI timed out after 60s. Please retry."))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(AI_TAG, "One-Command AI failed", e)
+            Result.failure(formatAiError("One-Command AI", e))
+        }
+    }
 }
+
