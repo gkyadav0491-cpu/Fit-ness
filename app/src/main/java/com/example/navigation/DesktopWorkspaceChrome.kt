@@ -140,7 +140,7 @@ internal fun DesktopWorkspaceTopBar(
                     modifier = Modifier.size(18.dp)
                 )
                 NexusTypography.MonoLabel(
-                    text = "NEXUS • $routeTitle",
+                    text = "FIT NESS • $routeTitle",
                     color = NexusOffWhite
                 )
             }

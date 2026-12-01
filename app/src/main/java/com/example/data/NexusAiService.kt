@@ -725,7 +725,7 @@ class NexusAiService {
             when (mode) {
                 "life" -> append("Act as a real-life personal growth mentor. Give concrete, compassionate, step-by-step advice to improve daily discipline, study/work focus, overcoming procrastination, sleep rhythm, calm confidence, and healthy habits. Keep it crisp and actionable today. ")
                 "yoga" -> append("Focus on gentle beginner yoga, mobility, balance, breath awareness, and include a reminder to stop on discomfort. ")
-                "help" -> append("Explain fit ness app features clearly: Offline Mode & Local Sync, AI Coach & Life Blueprint, 69 Workout & Anime Training Templates (including Solo Leveling, Toji, Baki, Goku, Yoga, Calisthenics & Recovery), Balanced Home-Cooked Diet Plans, Custom Routine Builder, Weekly Planner, AI Daily Quests, 3D Companions, Body Metrics, Progress History, and Settings. ")
+                "help" -> append("Explain Fit Ness app features clearly: Offline Mode & Local Sync, One-Command AI Coach & Life Blueprint, Unique Anime Training Protocols (including Solo Leveling, Toji, Baki, Goku, Saitama, Gojo, Zoro, Mikasa, Yoga, Calisthenics & Recovery), Interactive 3D Exercise Models, Balanced Home-Cooked Diet Plans, Custom Routine Builder, Weekly Planner, AI Daily Quests, Muscular Anime Avatars, 3D Companions, Body Metrics, Progress History, and Settings. ")
             }
             append(langInstruction)
         }

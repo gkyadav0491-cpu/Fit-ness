@@ -82,9 +82,20 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import com.example.R
 import com.example.data.CharacterCatalog
 import com.example.data.DisplayLayoutMode
+import com.example.data.PlayerAvatarCatalog
+import com.example.data.RankSystem
 import com.example.data.TrainingCatalog
 import com.example.data.WorkoutAnalyticsEngine
 import com.example.i18n.LocalStrings
@@ -101,14 +112,15 @@ import com.example.viewmodel.NexusViewModel
 
 @Composable
 fun MoreHubScreen(
-    onNavigate: (String) -> Unit
+    onNavigate: (String) -> Unit,
+    onBackToDashboard: () -> Unit = {}
 ) {
     val strings = LocalStrings.current
     val items = listOf(
-        Triple("exercise_3d/pushups", "3D Exercise Model Studio (10 Live Models)", Icons.Default.ViewInAr),
+        Triple("exercise_3d/pushups", "3D Exercise Model Studio (${com.example.data.Exercise3DCatalog.exercises.size} Live Models)", Icons.Default.ViewInAr),
         Triple("community/0", "Global Player Leaderboard", Icons.Default.EmojiEvents),
         Triple("community/1", "Player Community Chat Rooms", Icons.Default.Forum),
-        Triple("templates_diet/0", "${com.example.data.AnimeTemplateCatalog.templates.size} Anime & Real Workout Templates", Icons.Default.Style),
+        Triple("templates_diet/0", "${com.example.data.AnimeTemplateCatalog.templates.size} Unique Anime Training Protocols", Icons.Default.Style),
         Triple("templates_diet/1", "Balanced Diet & Daily Fuel Plans", Icons.Default.Restaurant),
         Triple("plan/0", "Weekly Planner & Custom Routines", Icons.Default.CalendarMonth),
         Triple("heroes", "3D Anime RPG Companions", Icons.Default.Groups),
@@ -118,7 +130,7 @@ fun MoreHubScreen(
         Triple("profile", strings.profile, Icons.Default.Person),
         Triple("settings", strings.settings, Icons.Default.Settings),
         Triple("privacy_help", strings.privacyAndHelp, Icons.AutoMirrored.Filled.HelpOutline),
-        Triple("home", "Editorial Home & Landing Story", Icons.Default.Explore),
+        Triple("home", "Awakening Story & Overview", Icons.Default.Explore),
         Triple("admin", strings.adminDashboard, Icons.Default.AdminPanelSettings)
     )
 
@@ -130,6 +142,15 @@ fun MoreHubScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
+            OutlinedButton(
+                onClick = onBackToDashboard,
+                modifier = Modifier.testTag("more_back_to_dashboard_btn")
+            ) {
+                Icon(Icons.Default.Dashboard, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Back to Dashboard")
+            }
+            Spacer(Modifier.height(10.dp))
             EditorialSectionHeader(eyebrow = "FIT NESS DIRECTORY", title = strings.navMore)
         }
         items(items) { (route, label, icon) ->
@@ -170,7 +191,12 @@ private fun HubNavCard(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ProfileScreen(viewModel: NexusViewModel) {
+fun ProfileScreen(
+    viewModel: NexusViewModel,
+    onNavigate: (String) -> Unit = {},
+    onEditQuestionnaire: () -> Unit = {},
+    onBackToDashboard: () -> Unit = {}
+) {
     val strings = LocalStrings.current
     val profile by viewModel.profile.collectAsState()
     val routines by viewModel.routines.collectAsState()
@@ -179,11 +205,13 @@ fun ProfileScreen(viewModel: NexusViewModel) {
     val characters by viewModel.characters.collectAsState()
 
     var displayName by remember(profile.displayName) { mutableStateOf(profile.displayName) }
+    var bioText by remember(profile.goalSummary) { mutableStateOf(profile.goalSummary) }
     var experience by remember(profile.experienceLevel) { mutableStateOf(profile.experienceLevel) }
     var duration by remember(profile.preferredDurationMin) { mutableFloatStateOf(profile.preferredDurationMin.toFloat().coerceIn(5f, 60f)) }
     var avoid by remember(profile.avoidMovements) { mutableStateOf(profile.avoidMovements) }
     val preferredModes = remember(profile.preferredModes) { mutableStateListOf(*profile.preferredModes.toTypedArray()) }
-    val avatarChar = CharacterCatalog.byKey(profile.avatarKey)
+    val activeAvatar = remember(profile.avatarKey) { PlayerAvatarCatalog.byKey(profile.avatarKey) }
+    val rank = remember(profile.totalXp) { RankSystem.rankForXp(profile.totalXp) }
 
     LazyColumn(
         modifier = Modifier
@@ -193,7 +221,245 @@ fun ProfileScreen(viewModel: NexusViewModel) {
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            EditorialSectionHeader(eyebrow = "PERSONAL SPACE", title = strings.profile)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedButton(
+                    onClick = onBackToDashboard,
+                    modifier = Modifier.testTag("profile_back_to_dashboard_btn")
+                ) {
+                    Icon(Icons.Default.Dashboard, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Back to Dashboard")
+                }
+                OutlinedButton(
+                    onClick = { onNavigate("settings") },
+                    modifier = Modifier.testTag("profile_open_settings_btn")
+                ) {
+                    Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(strings.settings)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            EditorialSectionHeader(eyebrow = "PLAYER PROFILE & IDENTITY", title = strings.profile)
+        }
+
+        // Player Profile Hero Card with Muscular Anime Avatar + Glowing Aura Ring + Rank Badge
+        item {
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.5.dp, activeAvatar.auraPrimary.copy(alpha = 0.55f))
+            ) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(82.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.sweepGradient(
+                                        listOf(
+                                            activeAvatar.auraPrimary,
+                                            activeAvatar.auraSecondary,
+                                            activeAvatar.auraPrimary
+                                        )
+                                    )
+                                )
+                                .padding(3.dp)
+                        ) {
+                            Image(
+                                painter = painterResource(id = activeAvatar.portraitRes),
+                                contentDescription = "${activeAvatar.title} muscular anime avatar",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(CircleShape)
+                                    .border(2.dp, MaterialTheme.colorScheme.surface, CircleShape)
+                            )
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = profile.displayName.ifBlank { "Athlete" },
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Black,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "${activeAvatar.title} • ${activeAvatar.classTitle}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = activeAvatar.auraPrimary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = NexusGold.copy(alpha = 0.16f),
+                                    border = BorderStroke(1.dp, NexusGold.copy(alpha = 0.5f))
+                                ) {
+                                    Text(
+                                        text = "${rank.name.uppercase()} RANK",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                                ) {
+                                    Text(
+                                        text = "${profile.totalXp} XP • ${routines.size} Routines",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (profile.goalSummary.isNotBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = profile.goalSummary,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(10.dp)
+                            )
+                        }
+                    }
+
+                    // Quick Hub Links so every Fit Ness module is 1 tap away from Profile
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = false,
+                            onClick = onEditQuestionnaire,
+                            leadingIcon = { Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                            label = { Text("Launch Setup") },
+                            modifier = Modifier.testTag("profile_quick_setup")
+                        )
+                        FilterChip(
+                            selected = false,
+                            onClick = { onNavigate("plan/0") },
+                            leadingIcon = { Icon(Icons.Default.CalendarMonth, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                            label = { Text("Planner") }
+                        )
+                        FilterChip(
+                            selected = false,
+                            onClick = { onNavigate("exercise_3d/pushups") },
+                            leadingIcon = { Icon(Icons.Default.ViewInAr, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                            label = { Text("3D Studio") }
+                        )
+                        FilterChip(
+                            selected = false,
+                            onClick = { onNavigate("community/0") },
+                            leadingIcon = { Icon(Icons.Default.Forum, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                            label = { Text("Community") }
+                        )
+                        FilterChip(
+                            selected = false,
+                            onClick = { onNavigate("ranks") },
+                            leadingIcon = { Icon(Icons.Default.EmojiEvents, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                            label = { Text("Ranks") }
+                        )
+                        FilterChip(
+                            selected = false,
+                            onClick = { onNavigate("more") },
+                            leadingIcon = { Icon(Icons.Default.Explore, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                            label = { Text("All Features") }
+                        )
+                    }
+                }
+            }
+        }
+
+        // Muscular Anime Avatar Selector (6 curated anime fighter avatars)
+        item {
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Choose Muscular Anime Avatar", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = "Your selected avatar and aura ring appear across your Profile, Dashboard header, and Rank badge.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.testTag("profile_avatar_selector_row")
+                    ) {
+                        items(PlayerAvatarCatalog.avatars, key = { it.key }) { avatar ->
+                            val selected = activeAvatar.key == avatar.key
+                            val primaryAura = avatar.auraPrimary
+                            val secondaryAura = avatar.auraSecondary
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (selected) primaryAura.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) primaryAura else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                                modifier = Modifier
+                                    .width(126.dp)
+                                    .clickable {
+                                        viewModel.updateSettings(mapOf("avatarKey" to avatar.key))
+                                    }
+                                    .testTag("profile_avatar_${avatar.key}")
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(10.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(66.dp)
+                                            .clip(CircleShape)
+                                            .background(Brush.sweepGradient(listOf(primaryAura, secondaryAura, primaryAura)))
+                                            .padding(3.dp)
+                                    ) {
+                                        Image(
+                                            painter = painterResource(id = avatar.portraitRes),
+                                            contentDescription = avatar.title,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .clip(CircleShape)
+                                        )
+                                    }
+                                    Text(
+                                        text = avatar.title,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = if (selected) "EQUIPPED" else avatar.auraLabel,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (selected) primaryAura else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         // Visual Anime Character Evolution Progress
@@ -252,30 +518,22 @@ fun ProfileScreen(viewModel: NexusViewModel) {
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Image(
-                            painter = painterResource(id = avatarChar.portraitRes),
-                            contentDescription = "Profile avatar",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(64.dp).clip(CircleShape)
-                        )
-                        Spacer(Modifier.width(14.dp))
-                        Column {
-                            Text(profile.displayName, style = MaterialTheme.typography.titleLarge)
-                            Text(
-                                text = "Private Profile • ${routines.size} Saved Routines • ${profile.totalXp} XP",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(14.dp))
+                    Text("Edit Player Details", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(12.dp))
                     OutlinedTextField(
                         value = displayName,
                         onValueChange = { displayName = it.take(50) },
-                        label = { Text("Display Alias (real name never required)") },
+                        label = { Text("Player Name / Alias") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth().testTag("profile_name_input")
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = bioText,
+                        onValueChange = { bioText = it.take(180) },
+                        label = { Text("Bio & Training Mission") },
+                        placeholder = { Text("e.g. Leveling strength & speed 5 days a week") },
+                        modifier = Modifier.fillMaxWidth().testTag("profile_bio_input")
                     )
                     Spacer(Modifier.height(12.dp))
                     Text("Experience Preference", style = MaterialTheme.typography.titleSmall)
@@ -317,7 +575,8 @@ fun ProfileScreen(viewModel: NexusViewModel) {
                         onClick = {
                             viewModel.updateSettings(
                                 mapOf(
-                                    "displayName" to displayName.trim().ifBlank { "Traveler" },
+                                    "displayName" to displayName.trim().ifBlank { "Athlete" },
+                                    "goalSummary" to bioText.trim(),
                                     "experienceLevel" to experience,
                                     "preferredModes" to preferredModes.toList(),
                                     "preferredDurationMin" to duration.toInt(),
@@ -343,7 +602,8 @@ fun SettingsScreen(
     onSignOut: () -> Unit,
     onOpenPrivacyHelp: () -> Unit,
     onOpenAdmin: () -> Unit,
-    onEditQuestionnaire: () -> Unit = {}
+    onEditQuestionnaire: () -> Unit = {},
+    onBackToDashboard: () -> Unit = {}
 ) {
     val strings = LocalStrings.current
     val profile by viewModel.profile.collectAsState()
@@ -400,6 +660,15 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
+            OutlinedButton(
+                onClick = onBackToDashboard,
+                modifier = Modifier.testTag("settings_back_to_dashboard_btn")
+            ) {
+                Icon(Icons.Default.Dashboard, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Back to Dashboard")
+            }
+            Spacer(Modifier.height(10.dp))
             EditorialSectionHeader(eyebrow = "PREFERENCES & PRIVACY", title = strings.settings)
         }
 

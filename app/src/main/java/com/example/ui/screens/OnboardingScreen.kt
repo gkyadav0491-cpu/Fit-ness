@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -73,6 +74,7 @@ import com.example.R
 import com.example.data.AnimeProtocolEnrichment
 import com.example.data.AnimeTemplateCatalog
 import com.example.data.CharacterCatalog
+import com.example.data.PlayerAvatarCatalog
 import com.example.data.UserProfile
 import com.example.i18n.LocalStrings
 import com.example.ui.components.SafetyCharterNotice
@@ -104,7 +106,8 @@ fun OnboardingScreen(
         preferredWorkoutDays: List<String>,
         avoidMovements: String,
         activeTemplateId: String,
-        starterCharacterKey: String
+        starterCharacterKey: String,
+        avatarKey: String
     ) -> Unit
 ) {
     val strings = LocalStrings.current
@@ -112,6 +115,9 @@ fun OnboardingScreen(
     var step by remember { mutableIntStateOf(0) }
 
     var displayName by remember { mutableStateOf(initialProfile.displayName.ifBlank { "Athlete" }) }
+    var selectedAvatarKey by remember {
+        mutableStateOf(PlayerAvatarCatalog.byKey(initialProfile.avatarKey).key)
+    }
     var language by remember { mutableStateOf(initialProfile.language.ifBlank { "en" }) }
     var experience by remember { mutableStateOf(initialProfile.experienceLevel.ifBlank { "beginner" }) }
     var fitnessGoal by remember {
@@ -289,13 +295,73 @@ fun OnboardingScreen(
                             OutlinedTextField(
                                 value = displayName,
                                 onValueChange = { displayName = it.take(50) },
-                                label = { Text("Display Name / Alias") },
+                                label = { Text("Player Name / Alias") },
                                 singleLine = true,
                                 shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("onboarding_alias_input")
                             )
+
+                            Text(
+                                text = "Choose Your Muscular Anime Avatar",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                PlayerAvatarCatalog.avatars.forEach { avatar ->
+                                    val isChosen = selectedAvatarKey == avatar.key
+                                    Surface(
+                                        modifier = Modifier
+                                            .clickable { selectedAvatarKey = avatar.key }
+                                            .testTag("onboarding_avatar_${avatar.key}"),
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = if (isChosen) avatar.auraPrimary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surface,
+                                        border = BorderStroke(
+                                            width = if (isChosen) 2.dp else 1.dp,
+                                            color = if (isChosen) avatar.auraPrimary else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                                        )
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Surface(
+                                                shape = CircleShape,
+                                                border = BorderStroke(2.dp, avatar.auraPrimary),
+                                                modifier = Modifier.size(40.dp)
+                                            ) {
+                                                Image(
+                                                    painter = painterResource(id = avatar.portraitRes),
+                                                    contentDescription = avatar.title,
+                                                    contentScale = ContentScale.Crop,
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .clip(CircleShape)
+                                                )
+                                            }
+                                            Column {
+                                                Text(
+                                                    text = avatar.title,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = if (isChosen) avatar.auraPrimary else MaterialTheme.colorScheme.onSurface
+                                                )
+                                                Text(
+                                                    text = avatar.classTitle,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
 
                             Text("Primary Fitness Goal", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             FlowRow(
@@ -755,7 +821,8 @@ fun OnboardingScreen(
                                 selectedDays.toList(),
                                 avoidMovements,
                                 selectedTemplateId,
-                                starterCharacter
+                                starterCharacter,
+                                selectedAvatarKey
                             )
                         }
                     },

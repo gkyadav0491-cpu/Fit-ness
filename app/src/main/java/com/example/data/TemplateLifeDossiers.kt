@@ -357,6 +357,5 @@ object TemplateLifeDossierCatalog {
     fun forTemplate(templateId: String): TemplateLifeDossier =
         byTemplateId[templateId]
             ?: AnimePosterTemplatesCatalog.dossierOrNull(templateId)
-            ?: RealTemplatesCatalog.dossierOrNull(templateId)
             ?: byTemplateId.getValue("mikasa_resolve")
 }

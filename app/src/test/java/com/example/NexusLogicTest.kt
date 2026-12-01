@@ -96,10 +96,11 @@ class NexusLogicTest {
     }
 
     @Test
-    fun `template catalog includes 69 unique protocols with original 50 plus 19 anime posters, life dossiers, and paired diets`() {
+    fun `template catalog includes 23 unique anime protocols with life dossiers, 11 exercises, 3d previews, and paired diets`() {
         val templates = com.example.data.AnimeTemplateCatalog.templates
-        assertEquals(69, templates.size)
-        assertEquals(69, templates.map { it.id }.toSet().size)
+        assertEquals(23, templates.size)
+        assertEquals(23, templates.map { it.id }.toSet().size)
+        assertEquals(6, com.example.data.PlayerAvatarCatalog.avatars.size)
         val jinwoo = com.example.data.AnimeTemplateCatalog.byId("jinwoo_protocol")
         val toji = com.example.data.AnimeTemplateCatalog.byId("toji_restriction")
         val mikasa = com.example.data.AnimeTemplateCatalog.byId("mikasa_resolve")
@@ -118,6 +119,7 @@ class NexusLogicTest {
         assertTrue(ichigo.name.contains("Ichigo"))
         assertTrue(heroQuest.name.contains("50-Day Hero Quest"))
         assertTrue(ashborn.name.contains("Ashborn"))
+        val valid3dIds = com.example.data.Exercise3DCatalog.exercises.map { it.id }.toSet()
         templates.forEach { tpl ->
             assertEquals("Template ${tpl.id} must have 7 days", 7, tpl.weeklySchedule.size)
             assertTrue("Template ${tpl.id} must include at least one rest day", tpl.weeklySchedule.any { it.restDay })
@@ -129,14 +131,28 @@ class NexusLogicTest {
             assertTrue("Dossier timeline missing for ${tpl.id}", dossier.dailyTimeline.size >= 4)
             assertTrue("Dossier life lessons missing for ${tpl.id}", dossier.lifeLessons.size >= 3)
             assertTrue("Dossier life habits missing for ${tpl.id}", dossier.lifeHabits.size >= 3)
+            val protocolDossier = com.example.data.AnimeProtocolEnrichment.dossierFor(tpl)
+            assertTrue("Template ${tpl.id} must have at least 10 exercises", protocolDossier.exercises.size >= 10)
+            protocolDossier.exercises.forEach { ex ->
+                assertTrue(
+                    "Exercise ${ex.id} in ${tpl.id} must map to a valid 3D model",
+                    ex.mapped3dExerciseId != null && ex.mapped3dExerciseId in valid3dIds
+                )
+            }
         }
     }
 
     @Test
-    fun `exercise 3d catalog provides 10 articulated exercises with finite joint math`() {
+    fun `exercise 3d catalog provides 15 articulated exercises with finite joint math`() {
         val exercises = com.example.data.Exercise3DCatalog.exercises
-        assertEquals(10, exercises.size)
-        assertEquals(10, exercises.map { it.id }.toSet().size)
+        assertEquals(15, exercises.size)
+        assertEquals(15, exercises.map { it.id }.toSet().size)
+        val ids = exercises.map { it.id }.toSet()
+        assertTrue("pike_pushups" in ids)
+        assertTrue("dips" in ids)
+        assertTrue("burpees" in ids)
+        assertTrue("pullups_rows" in ids)
+        assertTrue("core_vups" in ids)
         val phases = listOf(0f, 0.25f, 0.5f, 0.75f, 1f)
         exercises.forEach { ex ->
             assertTrue("Exercise ${ex.id} must have form cues", ex.formCues.size >= 3)

@@ -357,7 +357,8 @@ class NexusViewModel(
         trainingEnvironment: String = "home",
         preferredWorkoutDays: List<String> = listOf("MON", "TUE", "WED", "FRI", "SAT"),
         defaultRestSeconds: Int = 45,
-        activeTemplateId: String = "jinwoo_protocol"
+        activeTemplateId: String = "jinwoo_protocol",
+        avatarKey: String = "martial_artist"
     ) {
         viewModelScope.launch {
             val validGoalKeys = BodyMetricsEngine.fitnessGoals.map { it.key } + ""
@@ -368,15 +369,16 @@ class NexusViewModel(
                 .ifEmpty { listOf("MON", "WED", "FRI") }
             val safeRest = defaultRestSeconds.coerceIn(15, 180)
             val safeTemplate = activeTemplateId.trim().ifBlank { "jinwoo_protocol" }.take(64)
+            val safeAvatar = avatarKey.trim().ifBlank { "martial_artist" }.take(40)
             val updates = mutableMapOf<String, Any?>(
-                "displayName" to displayName.trim().ifBlank { "Traveler" }.take(50),
+                "displayName" to displayName.trim().ifBlank { "Athlete" }.take(50),
                 "language" to language,
                 "experienceLevel" to experienceLevel,
                 "preferredModes" to preferredModes.ifEmpty { listOf("yoga", "fitness") }.take(4),
                 "preferredDurationMin" to preferredDurationMin.coerceIn(5, 90),
                 "avoidMovements" to avoidMovements.trim().take(200),
                 "selectedCharacterId" to starterCharacterKey,
-                "avatarKey" to starterCharacterKey,
+                "avatarKey" to safeAvatar,
                 "trainingEnvironment" to safeEnv,
                 "preferredWorkoutDays" to safeDays,
                 "weeklySessionsGoal" to safeDays.size.coerceIn(1, 7),

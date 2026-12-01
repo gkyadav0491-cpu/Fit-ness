@@ -516,7 +516,7 @@ private fun CustomRoutineBuilderContent(viewModel: NexusViewModel) {
                                 )
                             } else {
                                 viewModel.saveRoutine(
-                                    title = routineTitle.ifBlank { "My NEXUS Routine" },
+                                    title = routineTitle.ifBlank { "My Fit Ness Routine" },
                                     description = routineDesc,
                                     steps = draftSteps.toList(),
                                     preferredDays = selectedDays.toList(),

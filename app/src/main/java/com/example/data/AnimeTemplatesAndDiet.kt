@@ -504,10 +504,33 @@ object AnimeTemplateCatalog {
             pairedDietId = "serenity_mind_fuel",
             isHeroineSpotlight = true
         )
-    ) + RealTemplatesCatalog.templates + AnimePosterTemplatesCatalog.templates
+    ) + AnimePosterTemplatesCatalog.templates.filterNot {
+        // Deduplicate character protocols already represented above so 100% of templates are unique anime protocols
+        it.id in setOf(
+            "anime_jinwoo_system",
+            "anime_toji_restriction",
+            "anime_baki_beast",
+            "anime_gojo_limitless",
+            "anime_saitama_hero",
+            "anime_tanjirou_water"
+        )
+    }
 
-    fun byId(id: String): AnimeWorkoutTemplate =
-        templates.firstOrNull { it.id == id } ?: templates.first()
+    fun byId(id: String): AnimeWorkoutTemplate {
+        val canonical = when (id.lowercase()) {
+            "anime_jinwoo_system" -> "jinwoo_protocol"
+            "toji_protocol", "anime_toji_restriction" -> "toji_restriction"
+            "baki_protocol", "anime_baki_beast" -> "grappler_flow"
+            "gojo_protocol", "anime_gojo_limitless" -> "limitless_balance"
+            "saitama_protocol", "anime_saitama_hero" -> "hero_steady"
+            "tanjiro_protocol", "anime_tanjirou_water" -> "breath_mastery"
+            "goku_protocol" -> "anime_gohan_chamber"
+            "mikasa_protocol" -> "mikasa_resolve"
+            "zoro_protocol" -> "anime_zoro_three_sword"
+            else -> id
+        }
+        return templates.firstOrNull { it.id == canonical } ?: templates.first()
+    }
 }
 
 object DietCatalog {

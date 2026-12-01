@@ -597,6 +597,233 @@ object Exercise3DCatalog {
                 "Land lightly under your hips rather than pounding heels."
             ),
             poseAt = ::highKneesPose
+        ),
+        Exercise3DSpec(
+            id = "pike_pushups",
+            name = "Pike-Ups (Pike Push-Ups)",
+            category = "Shoulders & Strength",
+            targetMuscles = listOf("Shoulders", "Upper Chest", "Triceps", "Core"),
+            activeSegmentKeys = setOf("arms", "chest", "core"),
+            difficulty = "Steady–Hero",
+            tempoLabel = "2s Lower • 1s Press Up",
+            defaultYawDeg = 50f,
+            defaultPitchDeg = 18f,
+            breathCue = "Inhale lowering crown of head smoothly forward; exhale pressing straight up.",
+            easierModification = "Bend knees slightly or elevate hands on a sturdy low step to reduce shoulder load.",
+            formCues = listOf(
+                "Hinge hips high into a crisp inverted V shape.",
+                "Lower your head forward in front of your hands to form a tripod, not straight between wrists.",
+                "Drive firmly through palms and lock shoulders tall at the top."
+            ),
+            poseAt = { phase ->
+                val down = smoothWave(phase)
+                val hipY = 1.06f - down * 0.08f
+                val chestY = 0.64f - down * 0.26f
+                val headY = 0.44f - down * 0.24f
+                val elbowOut = 0.24f + down * 0.14f
+                Exercise3DPose(
+                    head = Vec3(0f, headY, 0.58f + down * 0.08f),
+                    neck = Vec3(0f, chestY - 0.04f, 0.44f),
+                    chest = Vec3(0f, chestY, 0.30f),
+                    pelvis = Vec3(0f, hipY, -0.08f),
+                    shoulderL = Vec3(-0.20f, chestY, 0.32f),
+                    shoulderR = Vec3(0.20f, chestY, 0.32f),
+                    elbowL = Vec3(-elbowOut, 0.34f - down * 0.08f, 0.36f - down * 0.06f),
+                    elbowR = Vec3(elbowOut, 0.34f - down * 0.08f, 0.36f - down * 0.06f),
+                    wristL = Vec3(-0.24f, 0.04f, 0.44f),
+                    wristR = Vec3(0.24f, 0.04f, 0.44f),
+                    hipL = Vec3(-0.12f, hipY, -0.08f),
+                    hipR = Vec3(0.12f, hipY, -0.08f),
+                    kneeL = Vec3(-0.13f, 0.56f, -0.36f),
+                    kneeR = Vec3(0.13f, 0.56f, -0.36f),
+                    ankleL = Vec3(-0.13f, 0.06f, -0.58f),
+                    ankleR = Vec3(0.13f, 0.06f, -0.58f)
+                )
+            }
+        ),
+        Exercise3DSpec(
+            id = "dips",
+            name = "Bench / Parallel Bar Dips",
+            category = "Arms & Chest",
+            targetMuscles = listOf("Triceps", "Lower Chest", "Front Delts"),
+            activeSegmentKeys = setOf("arms", "chest"),
+            difficulty = "Beginner–Hero",
+            tempoLabel = "2s Dip • 1s Lockout",
+            defaultYawDeg = 48f,
+            defaultPitchDeg = 16f,
+            breathCue = "Inhale bending elbows back smoothly; exhale pressing tall through palms.",
+            easierModification = "Keep knees bent with feet flat close to the bench for lighter bodyweight support.",
+            formCues = listOf(
+                "Keep shoulders pressed down away from your ears.",
+                "Track elbows straight back rather than flaring wide.",
+                "Stop at a comfortable 90° elbow bend before driving up."
+            ),
+            poseAt = { phase ->
+                val down = smoothWave(phase)
+                val hipY = 0.62f - down * 0.24f
+                val chestY = hipY + 0.34f
+                Exercise3DPose(
+                    head = Vec3(0f, chestY + 0.22f, 0.06f),
+                    neck = Vec3(0f, chestY + 0.08f, 0.03f),
+                    chest = Vec3(0f, chestY, 0.0f),
+                    pelvis = Vec3(0f, hipY, 0.06f),
+                    shoulderL = Vec3(-0.20f, chestY, -0.02f),
+                    shoulderR = Vec3(0.20f, chestY, -0.02f),
+                    elbowL = Vec3(-0.24f, chestY - 0.14f + down * 0.10f, -0.22f - down * 0.10f),
+                    elbowR = Vec3(0.24f, chestY - 0.14f + down * 0.10f, -0.22f - down * 0.10f),
+                    wristL = Vec3(-0.24f, 0.56f, -0.22f),
+                    wristR = Vec3(0.24f, 0.56f, -0.22f),
+                    hipL = Vec3(-0.12f, hipY, 0.06f),
+                    hipR = Vec3(0.12f, hipY, 0.06f),
+                    kneeL = Vec3(-0.13f, 0.34f - down * 0.06f, 0.44f),
+                    kneeR = Vec3(0.13f, 0.34f - down * 0.06f, 0.44f),
+                    ankleL = Vec3(-0.13f, 0.06f, 0.72f),
+                    ankleR = Vec3(0.13f, 0.06f, 0.72f)
+                )
+            }
+        ),
+        Exercise3DSpec(
+            id = "burpees",
+            name = "Athletic Full-Extension Burpees",
+            category = "Full-Body Conditioning",
+            targetMuscles = listOf("Full Body", "Cardio", "Core", "Legs"),
+            activeSegmentKeys = setOf("legs", "core", "arms", "chest"),
+            difficulty = "Steady–Hero",
+            tempoLabel = "Step/Snap Plank • Tall Reach",
+            defaultYawDeg = 46f,
+            defaultPitchDeg = 16f,
+            breathCue = "Exhale driving upright to tall reach; inhale dropping smoothly into plank.",
+            easierModification = "Step back one foot at a time into plank and rise onto toes without jumping.",
+            formCues = listOf(
+                "Brace your core firmly when landing in high plank so hips never sag.",
+                "Bring feet flat near hands before driving upright through heels.",
+                "Reach hands cleanly overhead with soft knee landings."
+            ),
+            poseAt = { phase ->
+                val toPlank = smoothWave(phase)
+                val standing = Exercise3DPose(
+                    head = Vec3(0f, 1.72f, 0f),
+                    neck = Vec3(0f, 1.54f, 0f),
+                    chest = Vec3(0f, 1.40f, 0f),
+                    pelvis = Vec3(0f, 0.96f, 0f),
+                    shoulderL = Vec3(-0.20f, 1.44f, 0f),
+                    shoulderR = Vec3(0.20f, 1.44f, 0f),
+                    elbowL = Vec3(-0.22f, 1.72f, 0.04f),
+                    elbowR = Vec3(0.22f, 1.72f, 0.04f),
+                    wristL = Vec3(-0.18f, 1.98f, 0.06f),
+                    wristR = Vec3(0.18f, 1.98f, 0.06f),
+                    hipL = Vec3(-0.12f, 0.96f, 0f),
+                    hipR = Vec3(0.12f, 0.96f, 0f),
+                    kneeL = Vec3(-0.13f, 0.50f, 0.04f),
+                    kneeR = Vec3(0.13f, 0.50f, 0.04f),
+                    ankleL = Vec3(-0.13f, 0.06f, 0f),
+                    ankleR = Vec3(0.13f, 0.06f, 0f)
+                )
+                val plank = pushUpPose(0f)
+                Exercise3DPose(
+                    head = lerpVec3(standing.head, plank.head, toPlank),
+                    neck = lerpVec3(standing.neck, plank.neck, toPlank),
+                    chest = lerpVec3(standing.chest, plank.chest, toPlank),
+                    pelvis = lerpVec3(standing.pelvis, plank.pelvis, toPlank),
+                    shoulderL = lerpVec3(standing.shoulderL, plank.shoulderL, toPlank),
+                    shoulderR = lerpVec3(standing.shoulderR, plank.shoulderR, toPlank),
+                    elbowL = lerpVec3(standing.elbowL, plank.elbowL, toPlank),
+                    elbowR = lerpVec3(standing.elbowR, plank.elbowR, toPlank),
+                    wristL = lerpVec3(standing.wristL, plank.wristL, toPlank),
+                    wristR = lerpVec3(standing.wristR, plank.wristR, toPlank),
+                    hipL = lerpVec3(standing.hipL, plank.hipL, toPlank),
+                    hipR = lerpVec3(standing.hipR, plank.hipR, toPlank),
+                    kneeL = lerpVec3(standing.kneeL, plank.kneeL, toPlank),
+                    kneeR = lerpVec3(standing.kneeR, plank.kneeR, toPlank),
+                    ankleL = lerpVec3(standing.ankleL, plank.ankleL, toPlank),
+                    ankleR = lerpVec3(standing.ankleR, plank.ankleR, toPlank)
+                )
+            }
+        ),
+        Exercise3DSpec(
+            id = "pullups_rows",
+            name = "Pull-Ups & Inverted Rows",
+            category = "Back & Arms",
+            targetMuscles = listOf("Lats", "Upper Back", "Biceps", "Grip"),
+            activeSegmentKeys = setOf("back", "arms", "core"),
+            difficulty = "Steady–Hero",
+            tempoLabel = "1s Pull • 1s Hold • 2s Lower",
+            defaultYawDeg = 24f,
+            defaultPitchDeg = 8f,
+            breathCue = "Exhale driving elbows down toward ribs; inhale lowering under full control.",
+            easierModification = "Use inverted table/bar rows or resistance band assistance with feet planted.",
+            formCues = listOf(
+                "Start every rep by pulling shoulder blades down and back.",
+                "Lead with your chest toward the bar instead of craning your chin.",
+                "Keep core braced and legs steady without swinging."
+            ),
+            poseAt = { phase ->
+                val pull = smoothWave(phase)
+                val rise = pull * 0.42f
+                val chestY = 1.18f + rise
+                val pelvisY = 0.76f + rise
+                Exercise3DPose(
+                    head = Vec3(0f, chestY + 0.24f, 0.04f),
+                    neck = Vec3(0f, chestY + 0.10f, 0.02f),
+                    chest = Vec3(0f, chestY, 0f),
+                    pelvis = Vec3(0f, pelvisY, 0f),
+                    shoulderL = Vec3(-0.21f, chestY + 0.04f, 0f),
+                    shoulderR = Vec3(0.21f, chestY + 0.04f, 0f),
+                    elbowL = Vec3(-0.32f - pull * 0.06f, 1.56f - pull * 0.24f, 0.06f),
+                    elbowR = Vec3(0.32f + pull * 0.06f, 1.56f - pull * 0.24f, 0.06f),
+                    wristL = Vec3(-0.28f, 1.88f, 0.04f),
+                    wristR = Vec3(0.28f, 1.88f, 0.04f),
+                    hipL = Vec3(-0.12f, pelvisY, 0f),
+                    hipR = Vec3(0.12f, pelvisY, 0f),
+                    kneeL = Vec3(-0.12f, pelvisY - 0.36f, 0.06f),
+                    kneeR = Vec3(0.12f, pelvisY - 0.36f, 0.06f),
+                    ankleL = Vec3(-0.12f, pelvisY - 0.66f, -0.06f),
+                    ankleR = Vec3(0.12f, pelvisY - 0.66f, -0.06f)
+                )
+            }
+        ),
+        Exercise3DSpec(
+            id = "core_vups",
+            name = "Explosive Core V-Ups",
+            category = "Core & Explosive",
+            targetMuscles = listOf("Abs", "Hip Flexors", "Lower Core"),
+            activeSegmentKeys = setOf("core", "legs", "arms"),
+            difficulty = "Steady–Hero",
+            tempoLabel = "1s Fold • 2s Controlled Lower",
+            defaultYawDeg = 58f,
+            defaultPitchDeg = 18f,
+            breathCue = "Exhale crisply as hands reach toward ankles; inhale extending long without arching.",
+            easierModification = "Tuck knees cleanly toward chest (tuck-ups) with lower back glued to the mat.",
+            formCues = listOf(
+                "Press lower back gently toward the mat before lifting.",
+                "Lift torso and straight legs together in a smooth V shape.",
+                "Lower slowly with control rather than dropping feet to the floor."
+            ),
+            poseAt = { phase ->
+                val fold = smoothWave(phase)
+                val chestY = 0.16f + fold * 0.50f
+                val chestZ = -0.42f + fold * 0.28f
+                val footY = 0.14f + fold * 0.72f
+                val footZ = 0.88f - fold * 0.56f
+                Exercise3DPose(
+                    head = Vec3(0f, chestY + 0.16f, chestZ - 0.14f + fold * 0.08f),
+                    neck = Vec3(0f, chestY + 0.06f, chestZ - 0.06f),
+                    chest = Vec3(0f, chestY, chestZ),
+                    pelvis = Vec3(0f, 0.12f, 0f),
+                    shoulderL = Vec3(-0.19f, chestY, chestZ),
+                    shoulderR = Vec3(0.19f, chestY, chestZ),
+                    elbowL = Vec3(-0.18f, chestY + 0.12f + fold * 0.14f, chestZ - 0.14f + fold * 0.34f),
+                    elbowR = Vec3(0.18f, chestY + 0.12f + fold * 0.14f, chestZ - 0.14f + fold * 0.34f),
+                    wristL = Vec3(-0.14f, footY - 0.04f, lerpVec3(Vec3(0f, 0f, -0.78f), Vec3(0f, 0f, footZ - 0.06f), fold).z),
+                    wristR = Vec3(0.14f, footY - 0.04f, lerpVec3(Vec3(0f, 0f, -0.78f), Vec3(0f, 0f, footZ - 0.06f), fold).z),
+                    hipL = Vec3(-0.12f, 0.12f, 0f),
+                    hipR = Vec3(0.12f, 0.12f, 0f),
+                    kneeL = Vec3(-0.12f, 0.13f + fold * 0.36f, 0.44f - fold * 0.26f),
+                    kneeR = Vec3(0.12f, 0.13f + fold * 0.36f, 0.44f - fold * 0.26f),
+                    ankleL = Vec3(-0.12f, footY, footZ),
+                    ankleR = Vec3(0.12f, footY, footZ)
+                )
+            }
         )
     )
 

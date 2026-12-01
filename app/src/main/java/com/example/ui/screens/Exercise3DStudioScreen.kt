@@ -76,7 +76,8 @@ import com.example.viewmodel.NexusViewModel
 fun Exercise3DStudioScreen(
     initialExerciseId: String = "pushups",
     viewModel: NexusViewModel,
-    onBack: (() -> Unit)? = null
+    onBack: (() -> Unit)? = null,
+    onBackToDashboard: (() -> Unit)? = null
 ) {
     val profile by viewModel.profile.collectAsState()
     val config by viewModel.globalConfig.collectAsState()
@@ -131,8 +132,18 @@ fun Exercise3DStudioScreen(
                         Spacer(Modifier.width(4.dp))
                     }
                     EditorialSectionHeader(
-                        eyebrow = "UNIFIED 3D VIEWER + 2D GPU FALLBACK",
-                        title = "3D MODEL STUDIO"
+                        eyebrow = "INTERACTIVE 3D VIEWER • ${Exercise3DCatalog.exercises.size} LIVE MODELS",
+                        title = "3D MODEL STUDIO",
+                        action = if (onBackToDashboard != null) {
+                            {
+                                NexusButton(
+                                    text = "Dashboard",
+                                    onClick = onBackToDashboard,
+                                    variant = NexusButtonVariant.Ghost,
+                                    testTag = "exercise_3d_dashboard_btn"
+                                )
+                            }
+                        } else null
                     )
                 }
             }

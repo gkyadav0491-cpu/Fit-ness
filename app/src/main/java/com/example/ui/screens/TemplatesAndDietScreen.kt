@@ -128,7 +128,7 @@ fun TemplatesAndDietScreen(
             Tab(
                 selected = selectedTab == 0,
                 onClick = { selectedTab = 0 },
-                text = { Text("${AnimeTemplateCatalog.templates.size} TEMPLATES") },
+                text = { Text("${AnimeTemplateCatalog.templates.size} PROTOCOLS") },
                 modifier = Modifier.testTag("tab_anime_templates")
             )
             Tab(
@@ -173,35 +173,41 @@ private fun RealTemplatesLibraryTab(
 
     val filters = listOf(
         "All",
-        "Anime Posters",
-        "Anime & Heroines",
-        "Calisthenics",
         "Strength",
-        "Running & Cardio",
-        "Yoga & Mobility",
         "Agility & Martial",
-        "Home & Student",
-        "Life & Sleep"
+        "Calisthenics",
+        "Cardio & Speed",
+        "Yoga & Balance",
+        "Heroines"
     )
 
     val visibleTemplates = remember(selectedFilter, searchQuery) {
         val byCategory = when (selectedFilter) {
             "All" -> AnimeTemplateCatalog.templates
-            "Anime Posters" -> AnimeTemplateCatalog.templates.filter { it.id in AnimePosterTemplatesCatalog.ids }
-            "Anime & Heroines" -> AnimeTemplateCatalog.templates.filter { hasDedicatedPosterArtwork(it) }
             "Strength" -> AnimeTemplateCatalog.templates.filter {
-                it.focusTag == "Strength" || it.focusTag == "Consistency"
-            }
-            "Yoga & Mobility" -> AnimeTemplateCatalog.templates.filter {
-                it.focusTag == "Yoga & Mobility" || it.focusTag == "Breath & Yoga"
+                it.focusTag.contains("Strength", ignoreCase = true) ||
+                    it.focusTag.contains("Consistency", ignoreCase = true)
             }
             "Agility & Martial" -> AnimeTemplateCatalog.templates.filter {
-                it.focusTag == "Agility & Martial" || it.focusTag == "Agility" || it.focusTag == "Life & Agility"
+                it.focusTag.contains("Agility", ignoreCase = true) ||
+                    it.focusTag.contains("Martial", ignoreCase = true)
             }
-            "Life & Sleep" -> AnimeTemplateCatalog.templates.filter {
-                it.focusTag == "Life & Sleep" || it.focusTag == "Life & Balance"
+            "Calisthenics" -> AnimeTemplateCatalog.templates.filter {
+                it.focusTag.contains("Calisthenics", ignoreCase = true)
             }
-            else -> AnimeTemplateCatalog.templates.filter { it.focusTag == selectedFilter }
+            "Cardio & Speed" -> AnimeTemplateCatalog.templates.filter {
+                it.focusTag.contains("Cardio", ignoreCase = true) ||
+                    it.focusTag.contains("Running", ignoreCase = true) ||
+                    it.focusTag.contains("Speed", ignoreCase = true)
+            }
+            "Yoga & Balance" -> AnimeTemplateCatalog.templates.filter {
+                it.focusTag.contains("Yoga", ignoreCase = true) ||
+                    it.focusTag.contains("Breath", ignoreCase = true) ||
+                    it.focusTag.contains("Balance", ignoreCase = true) ||
+                    it.focusTag.contains("Mobility", ignoreCase = true)
+            }
+            "Heroines" -> AnimeTemplateCatalog.templates.filter { it.isHeroineSpotlight }
+            else -> AnimeTemplateCatalog.templates
         }
         val q = searchQuery.trim().lowercase()
         if (q.isBlank()) {
@@ -211,8 +217,7 @@ private fun RealTemplatesLibraryTab(
                 tpl.name.lowercase().contains(q) ||
                     tpl.inspiration.lowercase().contains(q) ||
                     tpl.focusTag.lowercase().contains(q) ||
-                    tpl.tagline.lowercase().contains(q) ||
-                    tpl.lotCode.lowercase().contains(q)
+                    tpl.tagline.lowercase().contains(q)
             }
         }
     }
@@ -226,8 +231,8 @@ private fun RealTemplatesLibraryTab(
     ) {
         item {
             EditorialSectionHeader(
-                eyebrow = "STUDIO CATALOG // ${AnimeTemplateCatalog.templates.size} ANIME & REAL PROTOCOLS",
-                title = "ANIME & REAL TEMPLATES",
+                eyebrow = "ANIME PROTOCOL CATALOG // ${AnimeTemplateCatalog.templates.size} UNIQUE PROGRAMS",
+                title = "ANIME TRAINING PROTOCOLS",
                 action = {
                     NexusButton(
                         text = "Routines",
@@ -239,7 +244,7 @@ private fun RealTemplatesLibraryTab(
             )
             Spacer(Modifier.height(6.dp))
             NexusTypography.Body(
-                text = "${AnimeTemplateCatalog.templates.size} complete anime & real-life blueprints—each with its own unique cover artwork, 3-tier scaling, 7-day schedule, 3D exercise form guide, daily life routine, and paired diet.",
+                text = "${AnimeTemplateCatalog.templates.size} unique anime-inspired training protocols—each with character story, power stats, 11 Home/Gym exercises, live 3D previews, 7-day schedules, and paired fuel plans.",
                 small = true
             )
             Spacer(Modifier.height(10.dp))
@@ -248,7 +253,7 @@ private fun RealTemplatesLibraryTab(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Search ${AnimeTemplateCatalog.templates.size} templates (Ichigo, Guts, Zoro, Gojo, Saitama, 5K, Yoga...)") },
+                placeholder = { Text("Search anime protocols (Jin-Woo, Toji, Goku, Baki, Zoro, Gojo, Mikasa...)") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search templates") },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
@@ -278,7 +283,6 @@ private fun RealTemplatesLibraryTab(
                             Text(
                                 when (tag) {
                                     "All" -> "All (${AnimeTemplateCatalog.templates.size})"
-                                    "Anime Posters" -> "Anime Posters (${AnimePosterTemplatesCatalog.templates.size})"
                                     else -> tag
                                 }
                             )
@@ -289,7 +293,7 @@ private fun RealTemplatesLibraryTab(
             }
             Spacer(Modifier.height(6.dp))
             NexusTypography.MonoLabel(
-                text = "SHOWING ${visibleTemplates.size} OF ${AnimeTemplateCatalog.templates.size} PROGRAMS",
+                text = "SHOWING ${visibleTemplates.size} OF ${AnimeTemplateCatalog.templates.size} ANIME PROTOCOLS",
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -382,7 +386,7 @@ private fun RealStudioTemplateCard(
                     border = BorderStroke(1.dp, template.accentColor)
                 ) {
                     NexusTypography.MonoLabel(
-                        text = "${template.lotCode} • ${template.focusTag.uppercase()}",
+                        text = template.focusTag.uppercase(),
                         color = NexusOffWhite,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
@@ -532,6 +536,7 @@ fun TemplateDetailScreen(
     templateId: String,
     viewModel: NexusViewModel,
     onBack: () -> Unit,
+    onBackToDashboard: (() -> Unit)? = null,
     onOpenDietPlan: (String) -> Unit,
     onOpen3DExercise: (String) -> Unit = {}
 ) {
@@ -615,10 +620,19 @@ fun TemplateDetailScreen(
                 Spacer(Modifier.width(4.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     NexusTypography.MonoLabel(
-                        text = "${template.lotCode} // ${template.focusTag.uppercase()}",
+                        text = "ANIME PROTOCOL // ${template.focusTag.uppercase()}",
                         color = NexusHotRed
                     )
                     NexusTypography.Headline(text = template.name.uppercase())
+                }
+                if (onBackToDashboard != null) {
+                    NexusButton(
+                        text = "Dashboard",
+                        onClick = onBackToDashboard,
+                        variant = NexusButtonVariant.Ghost,
+                        size = NexusButtonSize.Compact,
+                        testTag = "template_detail_dashboard_btn"
+                    )
                 }
             }
         }
@@ -1133,7 +1147,7 @@ fun TemplateDetailScreen(
                 onClick = { onOpenDietPlan(pairedDiet.id) },
                 testTag = "detail_open_paired_diet"
             ) {
-                NexusTypography.MonoLabel(text = pairedDiet.lotCode, color = NexusSage)
+                NexusTypography.MonoLabel(text = pairedDiet.dietTag.uppercase(), color = NexusSage)
                 Spacer(Modifier.height(4.dp))
                 NexusTypography.Body(text = pairedDiet.summary)
                 Spacer(Modifier.height(8.dp))
@@ -1272,7 +1286,7 @@ private fun DietPlanCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            NexusTypography.MonoLabel(text = plan.lotCode, color = NexusHotRed)
+            NexusTypography.MonoLabel(text = "BALANCED FUEL", color = NexusHotRed)
             NexusTypography.MonoBadge(text = plan.dietTag, accentColor = NexusSage)
         }
         Spacer(Modifier.height(4.dp))

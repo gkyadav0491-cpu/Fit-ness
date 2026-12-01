@@ -23,8 +23,8 @@ import com.google.firebase.firestore.ServerTimestamp
 data class UserProfile(
     @DocumentId val id: String = "",
     val userId: String = "",
-    val displayName: String = "Traveler",
-    val avatarKey: String = "kuro",
+    val displayName: String = "Athlete",
+    val avatarKey: String = "martial_artist",
     val language: String = "en",
     val experienceLevel: String = "beginner",
     val preferredModes: List<String> = listOf("yoga", "fitness"),
@@ -554,7 +554,7 @@ object CharacterCatalog {
         EvolutionStageSpec(2, "Training", "$baseTitle — Disciple", "Dual Orbit Sigils & Woven Sash", unlockXp + 180),
         EvolutionStageSpec(3, "Advanced", "$baseTitle — Tactician", "Luminous Rune Halo & Mantle", unlockXp + 420),
         EvolutionStageSpec(4, "Elite", "$baseTitle — Sovereign", "Prism Wave Trails & Crown Crest", unlockXp + 760),
-        EvolutionStageSpec(5, "Legendary", "$baseTitle — Mythic", "Celestial Nexus Eclipse & Starlight Robes", unlockXp + 1200)
+        EvolutionStageSpec(5, "Legendary", "$baseTitle — Mythic", "Celestial Fit Ness Eclipse & Starlight Robes", unlockXp + 1200)
     )
 
     val characters: List<AnimeCharacterSpec> = listOf(
@@ -634,6 +634,92 @@ object CharacterCatalog {
 
     fun byKey(key: String): AnimeCharacterSpec =
         characters.firstOrNull { it.key == key } ?: characters.first()
+}
+
+// =========================================================================
+// MUSCULAR ANIME PLAYER AVATARS (PROFILE, ONBOARDING & HEADER)
+// =========================================================================
+
+data class PlayerAvatarSpec(
+    val key: String,
+    val title: String,
+    val classTitle: String,
+    val auraLabel: String,
+    val auraPrimary: Color,
+    val auraSecondary: Color,
+    @DrawableRes val portraitRes: Int
+)
+
+object PlayerAvatarCatalog {
+    val avatars: List<PlayerAvatarSpec> = listOf(
+        PlayerAvatarSpec(
+            key = "martial_artist",
+            title = "Shredded Martial Artist",
+            classTitle = "Crimson Dojo Fighter",
+            auraLabel = "Crimson Pulse",
+            auraPrimary = NexusHotRed,
+            auraSecondary = NexusGold,
+            portraitRes = R.drawable.img_avatar_martial_artist
+        ),
+        PlayerAvatarSpec(
+            key = "lightning_sovereign",
+            title = "Lightning Sovereign",
+            classTitle = "Storm Crown Monarch",
+            auraLabel = "Violet Lightning",
+            auraPrimary = NexusViolet,
+            auraSecondary = NexusSky,
+            portraitRes = R.drawable.ic_fit_ness_brand_logo
+        ),
+        PlayerAvatarSpec(
+            key = "flame_hashira",
+            title = "Flame Hashira Physique",
+            classTitle = "Blazing Pillar Vanguard",
+            auraLabel = "Solar Flame",
+            auraPrimary = Color(0xFFF97316),
+            auraSecondary = NexusHotRed,
+            portraitRes = R.drawable.img_avatar_flame_hashira
+        ),
+        PlayerAvatarSpec(
+            key = "titan_brawler",
+            title = "Titan Brawler",
+            classTitle = "Iron Grappler Champion",
+            auraLabel = "Amber Shockwave",
+            auraPrimary = NexusGold,
+            auraSecondary = Color(0xFFF97316),
+            portraitRes = R.drawable.img_avatar_titan_brawler
+        ),
+        PlayerAvatarSpec(
+            key = "shadow_assassin",
+            title = "Shadow Assassin",
+            classTitle = "Silent Eclipse Hunter",
+            auraLabel = "Shadow Indigo",
+            auraPrimary = Color(0xFF4F46E5),
+            auraSecondary = NexusViolet,
+            portraitRes = R.drawable.img_avatar_shadow_assassin
+        ),
+        PlayerAvatarSpec(
+            key = "cosmic_saiyan",
+            title = "Cosmic Saiyan",
+            classTitle = "Limit Breaker Ascendant",
+            auraLabel = "Radiant Gold",
+            auraPrimary = NexusGold,
+            auraSecondary = NexusSky,
+            portraitRes = R.drawable.img_avatar_cosmic_saiyan
+        )
+    )
+
+    fun byKey(key: String): PlayerAvatarSpec {
+        val normalized = when (key.lowercase()) {
+            "kuro" -> "shadow_assassin"
+            "hana" -> "flame_hashira"
+            "sora" -> "lightning_sovereign"
+            "raijin" -> "cosmic_saiyan"
+            "renji" -> "martial_artist"
+            "aria" -> "titan_brawler"
+            else -> key.lowercase()
+        }
+        return avatars.firstOrNull { it.key == normalized } ?: avatars.first()
+    }
 }
 
 // =========================================================================

@@ -215,7 +215,7 @@ object AnimeProtocolEnrichment {
                     animeOrigin = origin,
                     characterName = tpl.name,
                     characterStory = "${tpl.lifeDossier.originSummary} ${tpl.summary}",
-                    powerLevelLabel = "${tpl.lotCode} • ${tpl.focusTag.uppercase()} TIER (${8400 + (tpl.weeklyDays * 220)} PWR)",
+                    powerLevelLabel = "${tpl.focusTag.uppercase()} TIER (${8400 + (tpl.weeklyDays * 220)} PWR)",
                     powerRankScaleNote = "Complete exercises in this protocol to earn +25 to +45 XP per drill and climb from Seed (0 XP) to Fit Ness Monarch (3,000+ XP).",
                     trainingBlueprintSummary = "Complete 10-movement full-body blueprint featuring Push-ups, Pike-ups, Squats, Lunges, Planks, Burpees, Mountain Climbers, Pull-ups/Rows, Dips, and Core/Explosive power.",
                     stats = ProtocolPowerStats(
@@ -266,12 +266,14 @@ object AnimeProtocolEnrichment {
         val signatureDrill = template.beginnerScaling.firstOrNull()?.take(72)
             ?: "Tempo Shadow Conditioning Finisher"
 
+        val stylePrefix = template.name.split(" ").firstOrNull()?.takeIf { it.length >= 3 } ?: "Anime"
+
         return listOf(
             ProtocolExerciseItem(
                 id = "${template.id}_ex_01_pushups",
                 typeLabel = "PUSH-UPS",
-                homeName = "Controlled Chest Push-Ups",
-                gymName = "Barbell Bench Press / Weighted Push-Ups",
+                homeName = "$stylePrefix Controlled Chest Push-Ups",
+                gymName = "$stylePrefix Barbell Bench Press / Weighted Push-Ups",
                 sets = sets4,
                 reps = repsPush,
                 restSeconds = baseRest,
@@ -283,21 +285,21 @@ object AnimeProtocolEnrichment {
             ProtocolExerciseItem(
                 id = "${template.id}_ex_02_pikeups",
                 typeLabel = "PIKE-UPS",
-                homeName = "Pike-Ups (Pike Push-Ups)",
-                gymName = "Overhead Dumbbell Press + Pike-Ups",
+                homeName = "$stylePrefix Pike-Ups (Pike Push-Ups)",
+                gymName = "$stylePrefix Overhead Dumbbell Press + Pike-Ups",
                 sets = sets3,
                 reps = repsPike,
                 restSeconds = baseRest,
                 xpReward = 35,
                 targetMuscle = "Shoulders • Upper Chest • Triceps",
                 formCue = "Hinge hips high into an inverted V, lower crown of head smoothly between hands, press straight up.",
-                mapped3dExerciseId = "pushups"
+                mapped3dExerciseId = "pike_pushups"
             ),
             ProtocolExerciseItem(
                 id = "${template.id}_ex_03_squats",
                 typeLabel = "SQUATS",
-                homeName = "Deep Tempo Bodyweight Squats",
-                gymName = "Barbell Back Squat / Heavy Goblet Squat",
+                homeName = "$stylePrefix Deep Tempo Bodyweight Squats",
+                gymName = "$stylePrefix Barbell Back Squat / Heavy Goblet Squat",
                 sets = sets4,
                 reps = repsSquat,
                 restSeconds = (baseRest + 10).coerceAtMost(180),
@@ -309,8 +311,8 @@ object AnimeProtocolEnrichment {
             ProtocolExerciseItem(
                 id = "${template.id}_ex_04_lunges",
                 typeLabel = "LUNGES",
-                homeName = "Alternating Reverse & Forward Lunges",
-                gymName = "Dumbbell Walking Lunges / Split Squats",
+                homeName = "$stylePrefix Alternating Reverse & Forward Lunges",
+                gymName = "$stylePrefix Dumbbell Walking Lunges / Split Squats",
                 sets = sets3,
                 reps = "10–12 / leg",
                 restSeconds = baseRest,
@@ -322,8 +324,8 @@ object AnimeProtocolEnrichment {
             ProtocolExerciseItem(
                 id = "${template.id}_ex_05_planks",
                 typeLabel = "PLANKS",
-                homeName = "Hollow-Body Forearm Plank Hold",
-                gymName = "Weighted Plank / Cable Ab Hold",
+                homeName = "$stylePrefix Hollow-Body Forearm Plank Hold",
+                gymName = "$stylePrefix Weighted Plank / Cable Ab Hold",
                 sets = sets3,
                 reps = plankTime,
                 restSeconds = (baseRest - 10).coerceAtLeast(15),
@@ -335,21 +337,21 @@ object AnimeProtocolEnrichment {
             ProtocolExerciseItem(
                 id = "${template.id}_ex_06_burpees",
                 typeLabel = "BURPEES",
-                homeName = "Athletic Full-Extension Burpees",
-                gymName = "Kettlebell / Box-Step Power Burpees",
+                homeName = "$stylePrefix Athletic Full-Extension Burpees",
+                gymName = "$stylePrefix Kettlebell / Box-Step Power Burpees",
                 sets = sets3,
                 reps = if (repScaleLabel == "Starter") "8–10 reps" else "12–15 reps",
                 restSeconds = (baseRest + 15).coerceAtMost(180),
                 xpReward = 40,
                 targetMuscle = "Full-Body Conditioning • Stamina",
                 formCue = "Step or hop cleanly to plank, stand explosively with controlled soft landings.",
-                mapped3dExerciseId = "jumping_jacks"
+                mapped3dExerciseId = "burpees"
             ),
             ProtocolExerciseItem(
                 id = "${template.id}_ex_07_climbers",
                 typeLabel = "MOUNTAIN CLIMBERS",
-                homeName = "Cross-Body Mountain Climbers",
-                gymName = "TRX / Sled Sprint Mountain Climbers",
+                homeName = "$stylePrefix Cross-Body Mountain Climbers",
+                gymName = "$stylePrefix TRX / Sled Sprint Mountain Climbers",
                 sets = sets3,
                 reps = cardioTime,
                 restSeconds = (baseRest - 10).coerceAtLeast(15),
@@ -361,41 +363,41 @@ object AnimeProtocolEnrichment {
             ProtocolExerciseItem(
                 id = "${template.id}_ex_08_pullups",
                 typeLabel = "PULL-UPS / ROWS",
-                homeName = "Pull-Ups or Inverted Table / Towel Rows",
-                gymName = "Pull-Ups & Seated Cable Back Rows",
+                homeName = "$stylePrefix Pull-Ups or Inverted Table / Towel Rows",
+                gymName = "$stylePrefix Pull-Ups & Seated Cable Back Rows",
                 sets = sets4,
                 reps = if (repScaleLabel == "Starter") "6–10 reps" else "10–14 reps",
                 restSeconds = (baseRest + 10).coerceAtMost(180),
                 xpReward = 40,
                 targetMuscle = "Lats • Upper Back • Biceps",
                 formCue = "Initiate every rep by pulling shoulder blades down and back before bending elbows.",
-                mapped3dExerciseId = "superman"
+                mapped3dExerciseId = "pullups_rows"
             ),
             ProtocolExerciseItem(
                 id = "${template.id}_ex_09_dips",
                 typeLabel = "DIPS",
-                homeName = "Sturdy Bench / Chair Triceps Dips",
-                gymName = "Parallel Bar Chest & Triceps Dips",
+                homeName = "$stylePrefix Sturdy Bench / Chair Triceps Dips",
+                gymName = "$stylePrefix Parallel Bar Chest & Triceps Dips",
                 sets = sets3,
                 reps = repsPike,
                 restSeconds = baseRest,
                 xpReward = 30,
                 targetMuscle = "Triceps • Lower Chest • Shoulders",
                 formCue = "Keep shoulders depressed away from ears and lower smoothly to a comfortable 90° elbow bend.",
-                mapped3dExerciseId = "pushups"
+                mapped3dExerciseId = "dips"
             ),
             ProtocolExerciseItem(
                 id = "${template.id}_ex_10_core_explosive",
                 typeLabel = "CORE & EXPLOSIVE",
-                homeName = "V-Ups + Squat-to-Reach Explosive Pulse",
-                gymName = "Hanging Knee Raises + Medicine Ball Slams",
+                homeName = "$stylePrefix V-Ups + Squat-to-Reach Explosive Pulse",
+                gymName = "$stylePrefix Hanging Knee Raises + Medicine Ball Slams",
                 sets = sets3,
                 reps = "12–15 reps",
                 restSeconds = baseRest,
                 xpReward = 35,
                 targetMuscle = "Abs • Hip Power • Athletic Snap",
                 formCue = "Exhale sharply on effort, control the descent without swinging your lower back.",
-                mapped3dExerciseId = "glute_bridge"
+                mapped3dExerciseId = "core_vups"
             ),
             ProtocolExerciseItem(
                 id = "${template.id}_ex_11_signature",

@@ -66,6 +66,7 @@ import com.example.BuildConfig
 import com.example.R
 import com.example.data.BatteryLevelTier
 import com.example.data.DeviceBatteryState
+import com.example.data.PlayerAvatarCatalog
 import com.example.data.rememberDeviceBatteryState
 import com.example.ui.theme.NexusGold
 import com.example.ui.theme.NexusHotRed
@@ -81,6 +82,8 @@ import com.example.ui.theme.NexusTheme
 fun TopStatusAppInfoBar(
     isOnline: Boolean,
     onOpenTimetable: () -> Unit,
+    avatarKey: String = "martial_artist",
+    onOpenProfile: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val battery by rememberDeviceBatteryState()
@@ -89,6 +92,7 @@ fun TopStatusAppInfoBar(
     val versionLabel = "v${BuildConfig.VERSION_NAME}"
     val syncColor = if (isOnline) NexusSage else NexusHotRed
     val brandAccent = NexusTheme.templateTheme.accent
+    val avatar = remember(avatarKey) { PlayerAvatarCatalog.byKey(avatarKey) }
 
     Surface(
         modifier = modifier
@@ -162,10 +166,10 @@ fun TopStatusAppInfoBar(
 
                 Spacer(Modifier.width(8.dp))
 
-                // Right: Quick Timetable button + Real-time Device Battery Pill
+                // Right: Quick Timetable button + Player Muscular Anime Avatar + Battery Pill
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     IconButton(
                         onClick = onOpenTimetable,
@@ -179,6 +183,27 @@ fun TopStatusAppInfoBar(
                             tint = brandAccent,
                             modifier = Modifier.size(21.dp)
                         )
+                    }
+
+                    if (onOpenProfile != null) {
+                        Surface(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clickable(onClick = onOpenProfile)
+                                .testTag("top_bar_profile_avatar_btn"),
+                            shape = CircleShape,
+                            border = BorderStroke(2.dp, avatar.auraPrimary),
+                            color = avatar.auraPrimary.copy(alpha = 0.14f)
+                        ) {
+                            Image(
+                                painter = painterResource(id = avatar.portraitRes),
+                                contentDescription = "Open ${avatar.title} profile",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .padding(2.dp)
+                                    .clip(CircleShape)
+                            )
+                        }
                     }
 
                     DeviceBatteryPill(battery = battery)

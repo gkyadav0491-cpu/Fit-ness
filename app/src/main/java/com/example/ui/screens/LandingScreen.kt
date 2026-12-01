@@ -350,7 +350,7 @@ fun LandingScreen(
         listOf(
             "Are the Sung Jin-Woo & Toji templates beginner-safe?" to "Yes. Every anime template includes Beginner, Steady, and Hero scaling tiers plus mandatory rest days so teens and beginners progress safely.",
             "How do the Diet Plans work?" to "Each protocol pairs with a balanced Vegetarian or Egg/Non-Veg home-cooked meal guide focused on hydration, energy, and zero restrictive dieting.",
-            "Is the AI Coach medical advice?" to "Never. NEXUS AI offers movement education and routine drafting only. For pain, injury, or medical questions, always consult a healthcare professional.",
+            "Is the AI Coach medical advice?" to "Never. Fit Ness AI offers movement education and routine drafting only. For pain, injury, or medical questions, always consult a healthcare professional.",
             "Does my data sync across sessions?" to "Yes. Routines, weekly planner days, daily tasks, XP rank, and anime companions sync securely to your account via Google Sign-In."
         )
     }
@@ -377,8 +377,8 @@ fun LandingScreen(
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(640.dp)
-                    .background(NexusDarkLoam)
+                    .height(620.dp)
+                    .background(NexusOffWhite)
                     .clipToBounds()
             ) {
                 val heroWidthDp = maxWidth
@@ -419,21 +419,21 @@ fun LandingScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "MOVEMENT, DIET & RPG DISCIPLINE",
+                            text = "AWAKENING STORY • LEVEL 1 TO LEGEND",
                             style = TextStyle(
                                 fontFamily = AntonFontFamily,
                                 fontSize = eyebrowSp.sp,
                                 lineHeight = (eyebrowSp * 0.96f).sp,
                                 letterSpacing = 1.4.sp
                             ),
-                            color = NexusCream,
+                            color = NexusHotRed,
                             maxLines = 1,
                             textAlign = TextAlign.Center
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
                             text = buildAnnotatedString {
-                                withStyle(SpanStyle(color = NexusOffWhite)) { append("FIT ") }
+                                withStyle(SpanStyle(color = NexusInk)) { append("FIT ") }
                                 withStyle(SpanStyle(color = NexusHotRed)) { append("NESS") }
                             },
                             style = TextStyle(
@@ -447,13 +447,13 @@ fun LandingScreen(
                         )
                         Spacer(Modifier.height(14.dp))
                         Text(
-                            text = "Sung Jin-Woo & Toji Fushiguro inspired protocols, balanced home-cooked diet plans, yoga recovery, and Gemini coaching.",
+                            text = "Every legend starts at Level 1. Unlock anime-inspired training protocols, interactive 3D exercise models, balanced daily fuel, and One-Command AI coaching.",
                             style = TextStyle(
                                 fontFamily = InterFontFamily,
                                 fontSize = 14.sp,
                                 lineHeight = 21.sp
                             ),
-                            color = NexusCream.copy(alpha = 0.85f),
+                            color = MutedInk56,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.padding(horizontal = 12.dp)
                         )
@@ -471,7 +471,7 @@ fun LandingScreen(
                                     .testTag("landing_start_journey_btn")
                             ) {
                                 Text(
-                                    text = (if (isSignedIn) "OPEN APP" else "SIGN UP").uppercase(),
+                                    text = (if (isSignedIn) "OPEN DASHBOARD" else "BEGIN JOURNEY / SIGN IN").uppercase(),
                                     style = EditorialMonoStyle.copy(fontWeight = FontWeight.Bold),
                                     color = NexusOffWhite
                                 )
@@ -495,22 +495,22 @@ fun LandingScreen(
                                     Text(
                                         text = "SIGN IN",
                                         style = EditorialMonoStyle.copy(fontWeight = FontWeight.Bold),
-                                        color = NexusOffWhite
+                                        color = NexusInk
                                     )
                                 }
                             }
                             OutlinedButton(
                                 onClick = { scope.launch { listState.animateScrollToItem(2) } },
                                 shape = RectangleShape,
-                                border = BorderStroke(1.5.dp, NexusCream),
+                                border = BorderStroke(1.5.dp, NexusInk),
                                 modifier = Modifier
                                     .height(48.dp)
                                     .testTag("landing_explore_features_btn")
                             ) {
                                 Text(
-                                    text = "TEMPLATES",
+                                    text = "PROTOCOLS",
                                     style = EditorialMonoStyle,
-                                    color = NexusCream
+                                    color = NexusInk
                                 )
                             }
                         }
@@ -522,9 +522,9 @@ fun LandingScreen(
                             .graphicsLayer { alpha = heroTypeAlpha },
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("${templates.size} TEMPLATES", style = EditorialMonoStyle, color = NexusCream.copy(alpha = 0.72f))
-                        Text("05 DIET PLANS", style = EditorialMonoStyle, color = NexusCream.copy(alpha = 0.72f))
-                        Text("SCROLL TO READ", style = EditorialMonoStyle, color = NexusHotRed)
+                        Text("${templates.size} PROTOCOLS", style = EditorialMonoStyle, color = MutedInk56)
+                        Text("3D MODELS", style = EditorialMonoStyle, color = MutedInk56)
+                        Text("SCROLL STORY", style = EditorialMonoStyle, color = NexusHotRed)
                     }
                 }
             }
@@ -761,10 +761,10 @@ fun LandingScreen(
             val packetCopyX = if (reducedMotion) 0f else (1f - artifactProgress) * -14f
 
             val printedLot = when (activeArtifactPhase) {
-                0 -> "NX-01 // INITIALIZING"
-                1 -> "NX-01 // SHADOW MONARCH"
-                2 -> "NX-01 // MONARCH + FUEL"
-                else -> "NX-01 // READY TO ROUTE"
+                0 -> "STAGE 01 // INITIALIZING"
+                1 -> "STAGE 02 // SHADOW MONARCH"
+                2 -> "STAGE 03 // MONARCH + FUEL"
+                else -> "STAGE 04 // READY TO ROUTE"
             }
             val printedTestResult = if (activeArtifactPhase == 0) "PENDING" else "VERIFIED • TEEN-SAFE"
             val printedWindow = when (activeArtifactPhase) {
@@ -774,10 +774,10 @@ fun LandingScreen(
                 else -> "ACTIVE IN PLANNER"
             }
             val liveStatusLine = when (activeArtifactPhase) {
-                0 -> "PHASE 01 — STAMPING LOT NUMBER"
+                0 -> "PHASE 01 — AWAKENING PROTOCOL"
                 1 -> "PHASE 02 — SAFETY & SCALING VERIFIED"
                 2 -> "PHASE 03 — DIET & ROUTINE LINKED"
-                else -> "PHASE 04 — PERFORATION OPENED"
+                else -> "PHASE 04 — READY FOR TRAINING"
             }
 
             Column(
@@ -858,7 +858,7 @@ fun LandingScreen(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Text("NEXUS TRAINING HOUSE", style = EditorialMonoStyle, color = MutedInk56)
+                                        Text("FIT NESS TRAINING HOUSE", style = EditorialMonoStyle, color = MutedInk56)
                                         Text("PHASE 0${activeArtifactPhase + 1}/04", style = EditorialMonoStyle, color = NexusHotRed)
                                     }
                                     Spacer(Modifier.height(6.dp))
@@ -900,7 +900,7 @@ fun LandingScreen(
 
                                 Column {
                                     HorizontalDivider(thickness = 1.dp, color = HairlineInk16)
-                                    ArtifactPrintRow(label = "PROTOCOL LOT", value = printedLot)
+                                    ArtifactPrintRow(label = "PROTOCOL", value = printedLot)
                                     HorizontalDivider(thickness = 1.dp, color = HairlineInk08)
                                     ArtifactPrintRow(label = "SAFETY AUDIT", value = printedTestResult)
                                     HorizontalDivider(thickness = 1.dp, color = HairlineInk08)
@@ -1153,7 +1153,7 @@ fun LandingScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "${tpl.lotCode}  •  ${tpl.inspiration.uppercase()}",
+                            text = "${tpl.focusTag.uppercase()}  •  ${tpl.inspiration.uppercase()}",
                             style = EditorialMonoStyle,
                             color = MutedInk56
                         )
@@ -1251,8 +1251,8 @@ fun LandingScreen(
             ) {
                 Text(
                     text = buildAnnotatedString {
-                        withStyle(SpanStyle(color = NexusOffWhite)) { append("NEXUS ") }
-                        withStyle(SpanStyle(color = NexusHotRed)) { append("FITNESS AI") }
+                        withStyle(SpanStyle(color = NexusOffWhite)) { append("FIT ") }
+                        withStyle(SpanStyle(color = NexusHotRed)) { append("NESS") }
                     },
                     style = TextStyle(fontFamily = AntonFontFamily, fontSize = 32.sp, letterSpacing = (-0.5).sp)
                 )
@@ -1322,7 +1322,7 @@ private fun EditorialTemplateRailCard(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(template.lotCode, style = EditorialMonoStyle, color = MutedInk56)
+                    Text(template.focusTag.uppercase(), style = EditorialMonoStyle, color = MutedInk56)
                     Text(template.xpMark, style = EditorialMonoStyle.copy(fontWeight = FontWeight.Bold), color = NexusHotRed)
                 }
                 Spacer(Modifier.height(6.dp))

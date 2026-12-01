@@ -185,7 +185,7 @@ fun AiCoachScreen(
                 ) {
                     Icon(Icons.Default.CloudOff, contentDescription = null, tint = NexusHotRed, modifier = Modifier.size(18.dp))
                     Text(
-                        text = "Offline Mode active: Live AI Coach needs internet. Your saved AI Life Blueprint and all 69 Workout & Anime Templates remain available offline.",
+                        text = "Offline Mode active: Live AI Coach needs internet. Your saved AI Life Blueprint and all Anime Training Protocols remain available offline.",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -541,7 +541,7 @@ fun AiCoachScreen(
                     )
                     "help" -> listOf(
                         "How does Offline Mode sync my workouts and tasks?",
-                        "How do the 69 Workout & Anime Templates and Diet plans work?",
+                        "How do the Anime Training Protocols and Diet plans work?",
                         "How do XP, ranks, and character evolution work?"
                     )
                     else -> listOf(

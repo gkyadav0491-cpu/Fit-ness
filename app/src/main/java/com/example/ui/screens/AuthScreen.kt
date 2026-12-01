@@ -98,6 +98,7 @@ import com.example.ui.theme.NexusTheme
 @Composable
 fun AuthScreen(
     initialSignUpMode: Boolean = false,
+    allowLocalFallback: Boolean = false,
     onAuthSuccess: () -> Unit,
     onBackToLanding: () -> Unit
 ) {
@@ -145,6 +146,22 @@ fun AuthScreen(
         val trimmedAlias = signUpAlias.trim()
         if (isSignUp && trimmedAlias.isNotEmpty() && trimmedAlias.length < 2) {
             aliasError = "Display alias must be at least 2 characters (or leave blank to use your Google name)."
+        } else if (allowLocalFallback) {
+            aliasError = null
+            if (isSignUp) {
+                PendingSignUpDraft.save(
+                    SignUpPreferencesDraft(
+                        displayName = trimmedAlias.take(50),
+                        fitnessGoal = signUpGoal,
+                        experienceLevel = signUpExperience,
+                        language = signUpLanguage,
+                        initiatedFromSignUp = true
+                    )
+                )
+            } else {
+                PendingSignUpDraft.clear()
+            }
+            onAuthSuccess()
         } else if (manager == null) {
             errorMessage = "Google Sign-In services are unavailable on this device right now. Please try again later."
         } else {

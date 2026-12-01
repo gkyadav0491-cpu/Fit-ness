@@ -25,12 +25,12 @@ import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.DesktopWindows
 import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.FitnessCenter
-import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Style
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -82,7 +82,6 @@ import com.example.data.LocalIsOnline
 import com.example.data.NexusAiService
 import com.example.data.NexusRepository
 import com.example.data.OfflineNetworkMonitor
-import com.example.data.attemptAutoSignIn
 import com.example.data.authStateFlow
 import com.example.data.configureFirestoreOfflinePersistence
 import com.example.data.getFirebaseAuthOrNull
@@ -102,6 +101,7 @@ import com.example.ui.screens.DailyTasksScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.Exercise3DStudioScreen
 import com.example.ui.screens.LandingScreen
+import com.example.ui.screens.LaunchSplashScreen
 import com.example.ui.screens.MoreHubScreen
 import com.example.ui.screens.OnboardingScreen
 import com.example.ui.screens.PlannerAndRoutinesHubScreen
@@ -119,7 +119,6 @@ import com.example.ui.theme.NexusHotRed
 import com.example.ui.theme.NexusTheme
 import com.example.viewmodel.NexusViewModel
 import com.google.firebase.firestore.FirebaseFirestore
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -206,10 +205,21 @@ data class PrimaryNavItem(
     val testTag: String
 )
 
+private enum class PreAuthStage {
+    SPLASH,
+    LANDING,
+    AUTH,
+    PRIVACY
+}
+
 /**
  * Root responsive navigation entry point for Fit Ness.
- * Handles Auth-first Light Theme entry, Firebase Auth gating, uid-scoped ViewModel lifecycles,
- * and adaptive Compact (Mobile), Medium (NavigationRail), and Expanded/Desktop workspace layouts.
+ * Enforces the strict 5-stage launch flow:
+ * 1. SPLASH (~1.8s animated Fit Ness splash)
+ * 2. LANDING (Awakening Story)
+ * 3. AUTH (Strict Sign-In / Sign-Up, zero auto-login bypass)
+ * 4. ONBOARDING (Launch Customization Questionnaire + Muscular Anime Avatar)
+ * 5. DASHBOARD (Unlocked only after Auth + Onboarding)
  */
 @Composable
 fun AppNavigation() {
@@ -225,40 +235,95 @@ fun AppNavigation() {
     val isOnline by remember(context) { OfflineNetworkMonitor.observeIsOnline(context) }
         .collectAsStateWithLifecycle(initialValue = OfflineNetworkMonitor.isOnlineNow(context))
 
-    // Standalone APK builds without google-services.json do not have a default FirebaseApp.
-    // Launch directly into full local mode instead of crashing on Firebase.auth.
+    var splashFinished by remember { mutableStateOf(false) }
+    var preAuthStage by remember { mutableStateOf(PreAuthStage.LANDING) }
+
+    // Stage 1: Launch Splash Animation (always runs on cold start in strict Light Theme)
+    if (!splashFinished) {
+        NexusFitnessTheme(darkTheme = false, activeTemplateId = "jinwoo_protocol") {
+            LaunchSplashScreen(onSplashFinished = { splashFinished = true })
+        }
+        return
+    }
+
+    // Standalone APK builds without google-services.json still enforce Splash -> Landing -> Auth -> Onboarding -> Dashboard.
     if (firebaseAuth == null) {
+        var localSignedIn by remember { mutableStateOf(false) }
+        var localSetupPending by remember { mutableStateOf(true) }
+
         CompositionLocalProvider(LocalIsOnline provides isOnline) {
-            key("local_standalone_user") {
-                val viewModel: NexusViewModel = viewModel(
-                    key = "local_standalone_user",
-                    factory = viewModelFactory {
-                        initializer {
-                            val app = checkNotNull(this[APPLICATION_KEY])
-                            NexusViewModel(
-                                repository = NexusRepository(
-                                    db = null,
-                                    auth = null,
-                                    isOnlineProvider = { OfflineNetworkMonitor.isOnlineNow(app) },
-                                    localContext = app
-                                ),
-                                aiService = NexusAiService(),
-                                currentUserId = "local_standalone_user",
-                                defaultDisplayName = "Athlete",
-                                appContext = app
-                            )
+            if (!localSignedIn) {
+                NexusFitnessTheme(darkTheme = false, activeTemplateId = "jinwoo_protocol") {
+                    CompositionLocalProvider(LocalStrings provides stringsFor("en")) {
+                        when (preAuthStage) {
+                            PreAuthStage.AUTH -> {
+                                BackHandler { preAuthStage = PreAuthStage.LANDING }
+                                AuthScreen(
+                                    onAuthSuccess = { localSignedIn = true },
+                                    onBackToLanding = { preAuthStage = PreAuthStage.LANDING },
+                                    allowLocalFallback = true
+                                )
+                            }
+                            PreAuthStage.PRIVACY -> {
+                                BackHandler { preAuthStage = PreAuthStage.LANDING }
+                                Scaffold(contentWindowInsets = WindowInsets.safeDrawing) { pad ->
+                                    Box(modifier = Modifier.padding(pad)) {
+                                        PrivacyAndHelpScreen(viewModel = null)
+                                    }
+                                }
+                            }
+                            else -> {
+                                LandingScreen(
+                                    isSignedIn = false,
+                                    reducedMotion = false,
+                                    onStartJourney = { preAuthStage = PreAuthStage.AUTH },
+                                    onOpenSignIn = { preAuthStage = PreAuthStage.AUTH },
+                                    onOpenChapter = { preAuthStage = PreAuthStage.AUTH },
+                                    onOpenTemplate = { preAuthStage = PreAuthStage.AUTH },
+                                    onOpenDiet = { preAuthStage = PreAuthStage.AUTH },
+                                    onOpenPrivacyHelp = { preAuthStage = PreAuthStage.PRIVACY }
+                                )
+                            }
                         }
                     }
-                )
-                AuthenticatedAppNavigation(
-                    viewModel = viewModel,
-                    layoutMode = layoutMode,
-                    isOnline = isOnline,
-                    onChangeLayoutMode = { newMode ->
-                        scope.launch { DesktopPreferences.setLayoutMode(context, newMode) }
-                    },
-                    onSignOut = {}
-                )
+                }
+            } else {
+                key("local_standalone_user") {
+                    val viewModel: NexusViewModel = viewModel(
+                        key = "local_standalone_user",
+                        factory = viewModelFactory {
+                            initializer {
+                                val app = checkNotNull(this[APPLICATION_KEY])
+                                NexusViewModel(
+                                    repository = NexusRepository(
+                                        db = null,
+                                        auth = null,
+                                        isOnlineProvider = { OfflineNetworkMonitor.isOnlineNow(app) },
+                                        localContext = app
+                                    ),
+                                    aiService = NexusAiService(),
+                                    currentUserId = "local_standalone_user",
+                                    defaultDisplayName = "Athlete",
+                                    appContext = app
+                                )
+                            }
+                        }
+                    )
+                    AuthenticatedAppNavigation(
+                        viewModel = viewModel,
+                        layoutMode = layoutMode,
+                        isOnline = isOnline,
+                        forceOnboarding = localSetupPending,
+                        onOnboardingDone = { localSetupPending = false },
+                        onChangeLayoutMode = { newMode ->
+                            scope.launch { DesktopPreferences.setLayoutMode(context, newMode) }
+                        },
+                        onSignOut = {
+                            localSignedIn = false
+                            preAuthStage = PreAuthStage.AUTH
+                        }
+                    )
+                }
             }
         }
         return
@@ -268,44 +333,21 @@ fun AppNavigation() {
     val currentUser by authStateFlow
         .collectAsStateWithLifecycle(initialValue = firebaseAuth.currentUser)
 
-    var unauthDestination by remember { mutableStateOf(AppDestination.Auth.route) }
-
-    LaunchedEffect(firebaseAuth) {
-        // Let the first frame settle before invoking Play Services CredentialManager on cold start.
-        delay(600L)
-        if (firebaseAuth.currentUser == null && credentialManager != null && OfflineNetworkMonitor.isOnlineNow(context)) {
-            runCatching {
-                attemptAutoSignIn(
-                    context = context,
-                    credentialManager = credentialManager,
-                    onAuthSuccess = {},
-                    onUnauthenticated = {},
-                    scope = scope
-                )
-            }
-        }
-    }
-
     CompositionLocalProvider(LocalIsOnline provides isOnline) {
         val user = currentUser
         if (user == null) {
             NexusFitnessTheme(darkTheme = false, activeTemplateId = "jinwoo_protocol") {
                 CompositionLocalProvider(LocalStrings provides stringsFor("en")) {
-                    when (unauthDestination) {
-                        AppDestination.Home.route -> {
-                            BackHandler { unauthDestination = AppDestination.Auth.route }
-                            LandingScreen(
-                                isSignedIn = false,
-                                reducedMotion = false,
-                                onStartJourney = { unauthDestination = AppDestination.Auth.route },
-                                onOpenChapter = { unauthDestination = AppDestination.Auth.route },
-                                onOpenTemplate = { unauthDestination = AppDestination.Auth.route },
-                                onOpenDiet = { unauthDestination = AppDestination.Auth.route },
-                                onOpenPrivacyHelp = { unauthDestination = AppDestination.PrivacyHelp.route }
+                    when (preAuthStage) {
+                        PreAuthStage.AUTH -> {
+                            BackHandler { preAuthStage = PreAuthStage.LANDING }
+                            AuthScreen(
+                                onAuthSuccess = {},
+                                onBackToLanding = { preAuthStage = PreAuthStage.LANDING }
                             )
                         }
-                        AppDestination.PrivacyHelp.route -> {
-                            BackHandler { unauthDestination = AppDestination.Auth.route }
+                        PreAuthStage.PRIVACY -> {
+                            BackHandler { preAuthStage = PreAuthStage.LANDING }
                             Scaffold(contentWindowInsets = WindowInsets.safeDrawing) { pad ->
                                 Box(modifier = Modifier.padding(pad)) {
                                     PrivacyAndHelpScreen(viewModel = null)
@@ -313,9 +355,15 @@ fun AppNavigation() {
                             }
                         }
                         else -> {
-                            AuthScreen(
-                                onAuthSuccess = {},
-                                onBackToLanding = { unauthDestination = AppDestination.Home.route }
+                            LandingScreen(
+                                isSignedIn = false,
+                                reducedMotion = false,
+                                onStartJourney = { preAuthStage = PreAuthStage.AUTH },
+                                onOpenSignIn = { preAuthStage = PreAuthStage.AUTH },
+                                onOpenChapter = { preAuthStage = PreAuthStage.AUTH },
+                                onOpenTemplate = { preAuthStage = PreAuthStage.AUTH },
+                                onOpenDiet = { preAuthStage = PreAuthStage.AUTH },
+                                onOpenPrivacyHelp = { preAuthStage = PreAuthStage.PRIVACY }
                             )
                         }
                     }
@@ -340,7 +388,7 @@ fun AppNavigation() {
                                 ),
                                 aiService = NexusAiService(),
                                 currentUserId = user.uid,
-                                defaultDisplayName = user.displayName ?: "Traveler",
+                                defaultDisplayName = user.displayName ?: "Athlete",
                                 appContext = app
                             )
                         }
@@ -355,7 +403,7 @@ fun AppNavigation() {
                     },
                     onSignOut = {
                         signOutUser(credentialManager, scope) {
-                            unauthDestination = AppDestination.Auth.route
+                            preAuthStage = PreAuthStage.AUTH
                         }
                     }
                 )
@@ -369,6 +417,8 @@ private fun AuthenticatedAppNavigation(
     viewModel: NexusViewModel,
     layoutMode: DisplayLayoutMode,
     isOnline: Boolean,
+    forceOnboarding: Boolean = false,
+    onOnboardingDone: () -> Unit = {},
     onChangeLayoutMode: (DisplayLayoutMode) -> Unit,
     onSignOut: () -> Unit
 ) {
@@ -414,12 +464,12 @@ private fun AuthenticatedAppNavigation(
                 )
             }
 
-            if ((profileLoaded && !profile.onboardingDone) || showLaunchQuestionnaire) {
+            if ((profileLoaded && !profile.onboardingDone) || forceOnboarding || showLaunchQuestionnaire) {
                 OnboardingScreen(
                     initialProfile = profile,
-                    isEditingFromSettings = showLaunchQuestionnaire && profile.onboardingDone,
+                    isEditingFromSettings = showLaunchQuestionnaire && profile.onboardingDone && !forceOnboarding,
                     onCancel = { viewModel.dismissLaunchQuestionnaire() },
-                    onComplete = { name, lang, exp, goal, env, modes, dur, restSec, days, avoid, templateId, starter ->
+                    onComplete = { name, lang, exp, goal, env, modes, dur, restSec, days, avoid, templateId, starter, avatarKey ->
                         viewModel.completeOnboarding(
                             displayName = name,
                             language = lang,
@@ -432,13 +482,16 @@ private fun AuthenticatedAppNavigation(
                             trainingEnvironment = env,
                             preferredWorkoutDays = days,
                             defaultRestSeconds = restSec,
-                            activeTemplateId = templateId
+                            activeTemplateId = templateId,
+                            avatarKey = avatarKey
                         )
+                        onOnboardingDone()
                     }
                 )
                 return@CompositionLocalProvider
             }
 
+            // 5 clean primary bottom navigation tabs
             val primaryNavItems = listOf(
                 PrimaryNavItem(
                     route = AppDestination.Dashboard.route,
@@ -449,20 +502,20 @@ private fun AuthenticatedAppNavigation(
                     testTag = "nav_dashboard"
                 ),
                 PrimaryNavItem(
-                    route = AppDestination.Library.createRoute("all"),
-                    matchPrefix = "library",
-                    label = "Library",
-                    selectedIcon = Icons.Filled.FitnessCenter,
-                    unselectedIcon = Icons.Outlined.FitnessCenter,
-                    testTag = "nav_library"
-                ),
-                PrimaryNavItem(
                     route = AppDestination.TemplatesAndDiet.createRoute(0),
                     matchPrefix = "templates_diet",
-                    label = "Templates",
+                    label = "Protocols",
                     selectedIcon = Icons.Filled.Style,
                     unselectedIcon = Icons.Outlined.Style,
                     testTag = "nav_templates"
+                ),
+                PrimaryNavItem(
+                    route = AppDestination.Library.createRoute("all"),
+                    matchPrefix = "library",
+                    label = "Workout",
+                    selectedIcon = Icons.Filled.FitnessCenter,
+                    unselectedIcon = Icons.Outlined.FitnessCenter,
+                    testTag = "nav_library"
                 ),
                 PrimaryNavItem(
                     route = AppDestination.AiCoach.route,
@@ -473,20 +526,37 @@ private fun AuthenticatedAppNavigation(
                     testTag = "nav_ai_coach"
                 ),
                 PrimaryNavItem(
-                    route = AppDestination.More.route,
-                    matchPrefix = AppDestination.More.route,
-                    label = strings.navMore,
-                    selectedIcon = Icons.Filled.GridView,
-                    unselectedIcon = Icons.Outlined.GridView,
-                    testTag = "nav_more"
+                    route = AppDestination.Profile.route,
+                    matchPrefix = AppDestination.Profile.route,
+                    label = strings.profile,
+                    selectedIcon = Icons.Filled.Person,
+                    unselectedIcon = Icons.Outlined.Person,
+                    testTag = "nav_profile"
                 )
             )
 
+            // Guaranteed deadlock-free return to Dashboard from any screen or sub-view
+            val goToDashboard: () -> Unit = {
+                viewModel.dismissLaunchQuestionnaire()
+                viewModel.dismissLevelUp()
+                viewModel.dismissWorkoutCelebration()
+                val popped = navController.popBackStack(AppDestination.Dashboard.route, inclusive = false)
+                if (!popped) {
+                    navController.navigate(AppDestination.Dashboard.route) {
+                        popUpTo(0) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            }
+
             val navigateTopLevel: (String) -> Unit = { route ->
-                navController.navigate(route) {
-                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                    launchSingleTop = true
-                    restoreState = true
+                if (route == AppDestination.Dashboard.route) {
+                    goToDashboard()
+                } else {
+                    navController.navigate(route) {
+                        popUpTo(AppDestination.Dashboard.route) { inclusive = false }
+                        launchSingleTop = true
+                    }
                 }
             }
 
@@ -524,16 +594,23 @@ private fun AuthenticatedAppNavigation(
                                             currentTemplatesTab = currentTemplatesTab,
                                             totalXp = profile.totalXp,
                                             isOnline = isOnline,
-                                            onQuickNavigate = { navController.navigate(it) },
+                                            onQuickNavigate = { route ->
+                                                if (route == AppDestination.Dashboard.route) goToDashboard()
+                                                else navController.navigate(route) { launchSingleTop = true }
+                                            },
                                             onSwitchToMobile = { onChangeLayoutMode(DisplayLayoutMode.MOBILE) }
                                         )
                                     } else {
                                         TopStatusAppInfoBar(
                                             isOnline = isOnline,
+                                            avatarKey = profile.avatarKey,
                                             onOpenTimetable = {
                                                 navController.navigate(AppDestination.Planner.createRoute(0)) {
                                                     launchSingleTop = true
                                                 }
+                                            },
+                                            onOpenProfile = {
+                                                navigateTopLevel(AppDestination.Profile.route)
                                             }
                                         )
                                     }
@@ -580,7 +657,10 @@ private fun AuthenticatedAppNavigation(
                                     compact = compactSidebar,
                                     profileName = profile.displayName,
                                     totalXp = profile.totalXp,
-                                    onNavigate = { route -> navController.navigate(route) },
+                                    onNavigate = { route ->
+                                        if (route == AppDestination.Dashboard.route) goToDashboard()
+                                        else navController.navigate(route) { launchSingleTop = true }
+                                    },
                                     onToggleMobileMode = { onChangeLayoutMode(DisplayLayoutMode.MOBILE) }
                                 )
                                 VerticalDivider(thickness = 1.dp, color = NexusTheme.colors.cardBorder)
@@ -636,6 +716,7 @@ private fun AuthenticatedAppNavigation(
                                     onChangeLayoutMode = onChangeLayoutMode,
                                     onToggleDesktopQuick = toggleDesktopQuick,
                                     onNavigateTopLevel = navigateTopLevel,
+                                    onBackToDashboard = goToDashboard,
                                     onSignOut = onSignOut
                                 )
                             }
@@ -679,6 +760,7 @@ private fun AppNavHost(
     onChangeLayoutMode: (DisplayLayoutMode) -> Unit,
     onToggleDesktopQuick: () -> Unit,
     onNavigateTopLevel: (String) -> Unit,
+    onBackToDashboard: () -> Unit,
     onSignOut: () -> Unit
 ) {
     NavHost(
@@ -798,6 +880,7 @@ private fun AppNavHost(
                 templateId = tplId,
                 viewModel = viewModel,
                 onBack = { navController.popBackStack() },
+                onBackToDashboard = onBackToDashboard,
                 onOpenDietPlan = { dietId ->
                     navController.navigate(AppDestination.TemplatesAndDiet.createRoute(tab = 1, dietId = dietId))
                 },
@@ -846,7 +929,13 @@ private fun AppNavHost(
         }
 
         composable(AppDestination.More.route) {
-            MoreHubScreen(onNavigate = { route -> navController.navigate(route) })
+            MoreHubScreen(
+                onNavigate = { route ->
+                    if (route == AppDestination.Dashboard.route) onBackToDashboard()
+                    else navController.navigate(route) { launchSingleTop = true }
+                },
+                onBackToDashboard = onBackToDashboard
+            )
         }
 
         composable(AppDestination.DailyTasks.route) {
@@ -867,7 +956,15 @@ private fun AppNavHost(
         }
 
         composable(AppDestination.Profile.route) {
-            ProfileScreen(viewModel = viewModel)
+            ProfileScreen(
+                viewModel = viewModel,
+                onNavigate = { route ->
+                    if (route == AppDestination.Dashboard.route) onBackToDashboard()
+                    else navController.navigate(route) { launchSingleTop = true }
+                },
+                onEditQuestionnaire = { viewModel.openLaunchQuestionnaire() },
+                onBackToDashboard = onBackToDashboard
+            )
         }
 
         composable(AppDestination.Settings.route) {
@@ -878,7 +975,8 @@ private fun AppNavHost(
                 onSignOut = onSignOut,
                 onOpenPrivacyHelp = { navController.navigate(AppDestination.PrivacyHelp.route) },
                 onOpenAdmin = { navController.navigate(AppDestination.Admin.route) },
-                onEditQuestionnaire = { viewModel.openLaunchQuestionnaire() }
+                onEditQuestionnaire = { viewModel.openLaunchQuestionnaire() },
+                onBackToDashboard = onBackToDashboard
             )
         }
 
@@ -919,7 +1017,8 @@ private fun AppNavHost(
             Exercise3DStudioScreen(
                 initialExerciseId = exId,
                 viewModel = viewModel,
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                onBackToDashboard = onBackToDashboard
             )
         }
     }
@@ -929,7 +1028,15 @@ private fun isPrimaryNavSelected(currentRoute: String, matchPrefix: String): Boo
     return currentRoute == matchPrefix ||
         currentRoute.startsWith("$matchPrefix/") ||
         (matchPrefix == "library" && currentRoute.startsWith("session/")) ||
-        (matchPrefix == "templates_diet" && currentRoute.startsWith("template_detail/"))
+        (matchPrefix == "templates_diet" && currentRoute.startsWith("template_detail/")) ||
+        (matchPrefix == "profile" && (
+            currentRoute == AppDestination.Settings.route ||
+                currentRoute == AppDestination.More.route ||
+                currentRoute == AppDestination.Ranks.route ||
+                currentRoute == AppDestination.Progress.route ||
+                currentRoute == AppDestination.PrivacyHelp.route ||
+                currentRoute == AppDestination.Admin.route
+            ))
 }
 
 @Composable

@@ -34,16 +34,8 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-private val REAL_STOCK_FALLBACK_RES = setOf(
-    R.drawable.img_real_strength_1795890025330,
-    R.drawable.img_real_yoga_1795890026442,
-    R.drawable.img_real_running_1795890031539,
-    R.drawable.img_real_agility_1795890029403,
-    R.drawable.img_real_lifestyle_1795890029412
-)
-
 fun hasDedicatedPosterArtwork(template: AnimeWorkoutTemplate): Boolean =
-    template.posterRes !in REAL_STOCK_FALLBACK_RES
+    template.posterRes != 0
 
 private data class PosterPalette(
     val bgTop: Color,
