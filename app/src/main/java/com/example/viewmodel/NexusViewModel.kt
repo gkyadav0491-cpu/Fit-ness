@@ -10,6 +10,7 @@ import com.example.data.AiRoutineDraft
 import com.example.data.AiWorkoutRecommendation
 import com.example.data.AnimeWorkoutTemplate
 import com.example.data.AppConfig
+import com.example.data.AuthSessionStore
 import com.example.data.BodyMetricEntry
 import com.example.data.BodyMetricsEngine
 import com.example.data.OfflineLifePlanCache
@@ -33,8 +34,11 @@ import com.example.data.SupportRequest
 import com.example.data.TrainingCatalog
 import com.example.data.TrainingSessionTemplate
 import com.example.data.UserProfile
+import com.example.data.UserStats
+import com.example.data.UserStatsEngine
 import com.example.data.WeeklyPlanItem
 import com.example.data.WorkoutAnalyticsEngine
+import com.example.data.WorkoutIntensity
 import com.example.ui.components.WorkoutCelebrationEvent
 import com.example.ui.theme.templateVisualThemeFor
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -50,6 +54,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -64,6 +69,15 @@ sealed interface AiUiState<out T> {
     data class Success<T>(val data: T) : AiUiState<T>
     data class Error(val message: String) : AiUiState<Nothing>
 }
+
+data class LevelUpEvent(
+    val previousLevel: Int,
+    val newLevel: Int,
+    val xpEarned: Int,
+    val totalXp: Int,
+    val newRankName: String? = null,
+    val achievementTitle: String = ""
+)
 
 class NexusViewModel(
     private val repository: NexusRepository,
@@ -81,6 +95,9 @@ class NexusViewModel(
 
     private val _levelUpRank = MutableStateFlow<String?>(null)
     val levelUpRank: StateFlow<String?> = _levelUpRank.asStateFlow()
+
+    private val _levelUpEvent = MutableStateFlow<LevelUpEvent?>(null)
+    val levelUpEvent: StateFlow<LevelUpEvent?> = _levelUpEvent.asStateFlow()
 
     private val _workoutCelebration = MutableStateFlow<WorkoutCelebrationEvent?>(null)
     val workoutCelebration: StateFlow<WorkoutCelebrationEvent?> = _workoutCelebration.asStateFlow()
@@ -143,10 +160,24 @@ class NexusViewModel(
             initialValue = initialValue
         )
 
+    private val hydratedInitialProfile: UserProfile = run {
+        val saved = appContext?.let { AuthSessionStore.loadSession(it) }
+            ?.takeIf { it.uid == currentUserId }
+        UserProfile(
+            userId = currentUserId,
+            displayName = saved?.displayName?.takeIf { it.isNotBlank() }
+                ?: defaultDisplayName.ifBlank { "Traveler" },
+            avatarKey = saved?.avatarKey?.ifBlank { "kuro" } ?: "kuro",
+            activeTemplateId = saved?.activeTemplateId?.ifBlank { "jinwoo_protocol" } ?: "jinwoo_protocol",
+            totalXp = saved?.totalXp ?: 0,
+            onboardingDone = saved?.onboardingCompleted ?: false
+        )
+    }
+
     val profile: StateFlow<UserProfile> = repository.observeProfile(currentUserId)
-        .map { it ?: UserProfile(userId = currentUserId, displayName = defaultDisplayName.ifBlank { "Traveler" }) }
+        .map { it ?: hydratedInitialProfile }
         .safeStateIn(
-            UserProfile(userId = currentUserId, displayName = defaultDisplayName.ifBlank { "Traveler" }),
+            hydratedInitialProfile,
             "profile"
         )
 
@@ -155,6 +186,14 @@ class NexusViewModel(
 
     val sessions: StateFlow<List<CompletedSession>> =
         repository.observeSessions(currentUserId).safeStateIn(emptyList(), "sessions")
+
+    val userStats: StateFlow<UserStats> = combine(profile, sessions) { currentProfile, sessionList ->
+        UserStatsEngine.fromProfileAndSessions(currentProfile, sessionList)
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000L),
+        initialValue = UserStats()
+    )
 
     val routines: StateFlow<List<CustomRoutine>> =
         repository.observeRoutines(currentUserId).safeStateIn(emptyList(), "routines")
@@ -280,21 +319,31 @@ class NexusViewModel(
                 _profileLoaded.value = true
             }
         }
-        // Keep public non-PII leaderboard entry automatically synced with player progress
+        // Keep public non-PII leaderboard entry and local session snapshot automatically synced
         viewModelScope.launch {
             try {
                 profile
-                    .map { Triple(it.displayName, it.avatarKey, it.totalXp to it.completedSessionsCount) }
                     .distinctUntilChanged()
-                    .collect { (name, avatar, xpAndSessions) ->
+                    .collect { current ->
                         if (_profileLoaded.value) {
+                            appContext?.let { ctx ->
+                                AuthSessionStore.updateProfileSnapshot(
+                                    context = ctx,
+                                    uid = currentUserId,
+                                    displayName = current.displayName,
+                                    avatarKey = current.avatarKey,
+                                    activeTemplateId = current.activeTemplateId,
+                                    totalXp = current.totalXp,
+                                    onboardingCompleted = current.onboardingDone
+                                )
+                            }
                             runCatching {
                                 repository.syncLeaderboardEntry(
                                     userId = currentUserId,
-                                    displayName = name,
-                                    avatarKey = avatar,
-                                    totalXp = xpAndSessions.first,
-                                    completedSessionsCount = xpAndSessions.second
+                                    displayName = current.displayName,
+                                    avatarKey = current.avatarKey,
+                                    totalXp = current.totalXp,
+                                    completedSessionsCount = current.completedSessionsCount
                                 )
                             }
                         }
@@ -312,6 +361,40 @@ class NexusViewModel(
 
     fun dismissLevelUp() {
         _levelUpRank.value = null
+        _levelUpEvent.value = null
+    }
+
+    private fun checkAndEmitLevelUp(
+        prevTotalXp: Int,
+        newTotalXp: Int,
+        xpEarned: Int,
+        sourceTitle: String
+    ): String? {
+        if (newTotalXp <= prevTotalXp || xpEarned <= 0) return null
+        val prevLevel = UserStatsEngine.calculateLevelInfo(prevTotalXp).level
+        val newLevel = UserStatsEngine.calculateLevelInfo(newTotalXp).level
+        val prevRank = RankSystem.rankForXp(prevTotalXp).name
+        val newRank = RankSystem.rankForXp(newTotalXp).name
+        val ascendedRank = if (newRank != prevRank) newRank else null
+        if (newLevel > prevLevel || ascendedRank != null) {
+            if (ascendedRank != null) {
+                _levelUpRank.value = ascendedRank
+            }
+            val achievement = when {
+                ascendedRank != null -> "$ascendedRank Tier Unlocked"
+                newLevel % 5 == 0 -> "Level $newLevel Milestone Mastered"
+                else -> "Completed $sourceTitle"
+            }
+            _levelUpEvent.value = LevelUpEvent(
+                previousLevel = prevLevel,
+                newLevel = newLevel.coerceAtLeast(prevLevel),
+                xpEarned = xpEarned,
+                totalXp = newTotalXp,
+                newRankName = ascendedRank,
+                achievementTitle = achievement
+            )
+        }
+        return ascendedRank
     }
 
     fun dismissWorkoutCelebration() {
@@ -391,6 +474,16 @@ class NexusViewModel(
             }
             val res = repository.updateProfileFields(currentUserId, updates)
             repository.selectCharacter(currentUserId, starterCharacterKey)
+            appContext?.let { ctx ->
+                AuthSessionStore.markOnboardingCompleted(
+                    context = ctx,
+                    uid = currentUserId,
+                    displayName = displayName.trim().ifBlank { "Athlete" }.take(50),
+                    avatarKey = safeAvatar,
+                    activeTemplateId = safeTemplate,
+                    totalXp = profile.value.totalXp
+                )
+            }
             PendingSignUpDraft.consume()
             _showLaunchQuestionnaire.value = false
             if (res.isFailure) {
@@ -425,6 +518,34 @@ class NexusViewModel(
             durationMin = 5,
             xpAwarded = exercise.xpReward.coerceIn(10, 100),
             notes = "${exercise.sets} sets × ${exercise.reps} • Rest ${exercise.restSeconds}s (${env.uppercase()})"
+        )
+    }
+
+    fun logWorkoutWithIntensity(
+        title: String,
+        category: String,
+        durationMin: Int,
+        intensity: WorkoutIntensity,
+        notes: String = ""
+    ) {
+        val evaluated = UserStatsEngine.evaluateWorkout(
+            title = title,
+            category = category,
+            durationMin = durationMin,
+            intensity = intensity
+        )
+        val normalizedCategory = when (category.lowercase()) {
+            "yoga", "fitness", "endurance", "recovery" -> category.lowercase()
+            "cardio" -> "endurance"
+            "agility" -> "yoga"
+            else -> "fitness"
+        }
+        completeSession(
+            title = evaluated.title.take(100),
+            category = normalizedCategory,
+            durationMin = evaluated.durationMin,
+            xpAwarded = evaluated.xpAwarded.coerceIn(10, 200),
+            notes = UserStatsEngine.formatIntensityNote(intensity, notes)
         )
     }
 
@@ -464,8 +585,12 @@ class NexusViewModel(
                     checkInDateKeys = mergedDates
                 )
                 if (bonusXp > 0) {
-                    val newRank = RankSystem.rankForXp(newTotalXp).name
-                    if (newRank != prevRank) _levelUpRank.value = newRank
+                    checkAndEmitLevelUp(
+                        prevTotalXp = p.totalXp,
+                        newTotalXp = newTotalXp,
+                        xpEarned = bonusXp,
+                        sourceTitle = "Daily Flame Check-In"
+                    )
                     _statusBanner.value = "Daily Check-In Flame Lit! +$bonusXp XP • ${streak.currentStreakDays}-day streak!${syncNote()}"
                 } else {
                     _statusBanner.value = "Today's check-in updated (${streak.currentStreakDays}-day flame active).${syncNote()}"
@@ -590,8 +715,12 @@ class NexusViewModel(
                 currentCompletedCount = p.completedSessionsCount
             )
             res.onSuccess { newTotalXp ->
-                val newRank = RankSystem.rankForXp(newTotalXp).name
-                val ascendedRank = if (newRank != prevRank) newRank else null
+                val ascendedRank = checkAndEmitLevelUp(
+                    prevTotalXp = p.totalXp,
+                    newTotalXp = newTotalXp,
+                    xpEarned = xpAwarded,
+                    sourceTitle = title
+                )
                 val streak = WorkoutAnalyticsEngine.computeDailyStreak(
                     sessions = sessions.value,
                     includeTodaySession = true,
@@ -837,8 +966,12 @@ class NexusViewModel(
             val prevRank = RankSystem.rankForXp(p.totalXp).name
             val res = repository.updateTaskStatus(currentUserId, task, "completed", p.totalXp)
             res.onSuccess { newXp ->
-                val newRank = RankSystem.rankForXp(newXp).name
-                val ascendedRank = if (newRank != prevRank) newRank else null
+                val ascendedRank = checkAndEmitLevelUp(
+                    prevTotalXp = p.totalXp,
+                    newTotalXp = newXp,
+                    xpEarned = task.xpReward,
+                    sourceTitle = task.title
+                )
                 val meta = DailyQuestParser.parseQuestMeta(task)
                 if (meta.isAiQuest) {
                     val streak = WorkoutAnalyticsEngine.computeDailyStreak(
@@ -858,7 +991,6 @@ class NexusViewModel(
                     )
                     _statusBanner.value = "Daily Quest cleared! +${task.xpReward} XP!${syncNote()}"
                 } else {
-                    if (ascendedRank != null) _levelUpRank.value = ascendedRank
                     _statusBanner.value = "Optional task completed! +${task.xpReward} XP.${syncNote()}"
                 }
             }.onFailure {

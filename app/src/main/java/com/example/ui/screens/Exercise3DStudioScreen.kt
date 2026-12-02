@@ -13,15 +13,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -59,17 +63,19 @@ import com.example.ui.components.NexusCardVariant
 import com.example.ui.components.NexusTypography
 import com.example.ui.components.SafetyCharterNotice
 import com.example.ui.theme.NexusGold
-import com.example.ui.theme.NexusHotRed
+import com.example.ui.theme.NexusOffWhite
 import com.example.ui.theme.NexusSage
 import com.example.ui.theme.NexusSky
+import com.example.ui.theme.NexusTheme
 import com.example.viewmodel.NexusViewModel
 
 /**
  * Unified Interactive 3D Model Studio Screen:
- * Uses the single reusable [Nexus3DModelViewer] (with automatic GPU detection & lightweight 2D fallback)
- * to inspect both:
- * 1. Exercise Techniques (10 articulated 3D exercises with active muscles & form cues)
- * 2. Character Models (6 RPG companions across cosmetic evolution stages 1–5)
+ * Renders volumetric 3D models inside the user's active Anime Franchise 3D World Environment
+ * across 3 dedicated tabs:
+ * 1. Exercises (15 articulated 3D bodyweight & strength demonstrations)
+ * 2. Yoga Poses (5 articulated 3D yoga & breath-led balance poses)
+ * 3. 3D Characters (articulated 3D Anime companions across evolution stages 1–5)
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -82,15 +88,29 @@ fun Exercise3DStudioScreen(
     val profile by viewModel.profile.collectAsState()
     val config by viewModel.globalConfig.collectAsState()
     val charStates by viewModel.characters.collectAsState()
+    val worldTheme = NexusTheme.templateTheme
 
-    var studioTab by remember { mutableIntStateOf(0) } // 0 = Exercises, 1 = Characters
-    var selectedExerciseId by remember(initialExerciseId) { mutableStateOf(initialExerciseId) }
+    val initialSpec = remember(initialExerciseId) { Exercise3DCatalog.byId(initialExerciseId) }
+    var studioTab by remember(initialExerciseId) {
+        mutableIntStateOf(if (initialSpec.isYogaPose) 1 else 0)
+    } // 0 = Exercises, 1 = Yoga Poses, 2 = 3D Characters
+    var selectedExerciseId by remember(initialExerciseId) {
+        mutableStateOf(
+            if (initialSpec.isYogaPose) Exercise3DCatalog.fitnessExercises.first().id else initialSpec.id
+        )
+    }
+    var selectedYogaId by remember(initialExerciseId) {
+        mutableStateOf(
+            if (initialSpec.isYogaPose) initialSpec.id else Exercise3DCatalog.yogaPoses.first().id
+        )
+    }
     var selectedCharacterKey by remember(profile.selectedCharacterId) {
         mutableStateOf(profile.selectedCharacterId.ifBlank { CharacterCatalog.characters.first().key })
     }
     var previewStageOverride by remember(selectedCharacterKey) { mutableIntStateOf(0) }
 
     val exercise = remember(selectedExerciseId) { Exercise3DCatalog.byId(selectedExerciseId) }
+    val yogaPose = remember(selectedYogaId) { Exercise3DCatalog.byId(selectedYogaId) }
     val character = remember(selectedCharacterKey) { CharacterCatalog.byKey(selectedCharacterKey) }
     val charProgress = charStates.firstOrNull { it.characterKey == character.key }
     val currentCharStage = if (previewStageOverride in 1..5) {
@@ -99,10 +119,11 @@ fun Exercise3DStudioScreen(
         (charProgress?.evolutionStage ?: 1).coerceIn(1, 5)
     }
 
-    val activeModel: Nexus3DModelSource = if (studioTab == 0) {
-        Nexus3DModelSource.Exercise(exercise)
-    } else {
-        Nexus3DModelSource.Character(character, evolutionStage = currentCharStage)
+    val activeExerciseOrYoga = if (studioTab == 1) yogaPose else exercise
+    val activeModel: Nexus3DModelSource = when (studioTab) {
+        0 -> Nexus3DModelSource.Exercise(exercise)
+        1 -> Nexus3DModelSource.Exercise(yogaPose)
+        else -> Nexus3DModelSource.Character(character, evolutionStage = currentCharStage)
     }
 
     BoxWithConstraints(
@@ -115,7 +136,7 @@ fun Exercise3DStudioScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 36.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
                 Row(
@@ -132,8 +153,8 @@ fun Exercise3DStudioScreen(
                         Spacer(Modifier.width(4.dp))
                     }
                     EditorialSectionHeader(
-                        eyebrow = "INTERACTIVE 3D VIEWER • ${Exercise3DCatalog.exercises.size} LIVE MODELS",
-                        title = "3D MODEL STUDIO",
+                        eyebrow = "INTERACTIVE 3D STAGE • ${Exercise3DCatalog.exercises.size} LIVE MODELS",
+                        title = "3D TRAINING STUDIO",
                         action = if (onBackToDashboard != null) {
                             {
                                 NexusButton(
@@ -148,63 +169,139 @@ fun Exercise3DStudioScreen(
                 }
             }
 
-            // Switch between Exercise Techniques & Character Models inside the reusable viewer
+            // Active Anime World 3D Stage Atmosphere Pill
+            item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    color = worldTheme.stageDarkBg,
+                    border = BorderStroke(1.2.dp, worldTheme.accent.copy(alpha = 0.7f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.AutoAwesome,
+                                contentDescription = null,
+                                tint = worldTheme.tertiaryGlow,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Column {
+                                NexusTypography.MonoLabel(
+                                    text = "ACTIVE 3D ANIME WORLD",
+                                    color = worldTheme.tertiaryGlow
+                                )
+                                Text(
+                                    text = "${worldTheme.franchiseName} — ${worldTheme.worldTitle}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = NexusOffWhite
+                                )
+                            }
+                        }
+                        NexusTypography.MonoBadge(
+                            text = worldTheme.heroName.uppercase(),
+                            accentColor = worldTheme.accent
+                        )
+                    }
+                }
+            }
+
+            // 3 Clean Tabs: Exercises | Yoga Poses | 3D Characters
             item {
                 TabRow(selectedTabIndex = studioTab) {
                     Tab(
                         selected = studioTab == 0,
                         onClick = { studioTab = 0 },
-                        text = { Text("EXERCISES (${Exercise3DCatalog.exercises.size})") },
+                        text = { Text("EXERCISES (${Exercise3DCatalog.fitnessExercises.size})") },
                         icon = { Icon(Icons.Default.FitnessCenter, contentDescription = null) },
                         modifier = Modifier.testTag("studio_tab_exercises")
                     )
                     Tab(
                         selected = studioTab == 1,
                         onClick = { studioTab = 1 },
-                        text = { Text("CHARACTERS (${CharacterCatalog.characters.size})") },
+                        text = { Text("YOGA POSES (${Exercise3DCatalog.yogaPoses.size})") },
+                        icon = { Icon(Icons.Default.SelfImprovement, contentDescription = null) },
+                        modifier = Modifier.testTag("studio_tab_yoga")
+                    )
+                    Tab(
+                        selected = studioTab == 2,
+                        onClick = { studioTab = 2 },
+                        text = { Text("3D HEROES (${CharacterCatalog.characters.size})") },
                         icon = { Icon(Icons.Default.Groups, contentDescription = null) },
                         modifier = Modifier.testTag("studio_tab_characters")
                     )
                 }
             }
 
-            // Model selector rail (Exercises or Characters)
+            // Model selector rail (Exercises, Yoga Poses, or 3D Characters)
             item {
-                if (studioTab == 0) {
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.testTag("exercise_3d_picker_row")
-                    ) {
-                        items(Exercise3DCatalog.exercises, key = { it.id }) { ex ->
-                            FilterChip(
-                                selected = ex.id == exercise.id,
-                                onClick = { selectedExerciseId = ex.id },
-                                label = { Text(ex.name) },
-                                leadingIcon = if (ex.id == exercise.id) {
-                                    { Icon(Icons.Default.ViewInAr, contentDescription = null) }
-                                } else null,
-                                modifier = Modifier.testTag("pick_3d_exercise_${ex.id}")
-                            )
+                when (studioTab) {
+                    0 -> {
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.testTag("exercise_3d_picker_row")
+                        ) {
+                            items(Exercise3DCatalog.fitnessExercises, key = { it.id }) { ex ->
+                                FilterChip(
+                                    selected = ex.id == exercise.id,
+                                    onClick = { selectedExerciseId = ex.id },
+                                    label = { Text(ex.name) },
+                                    leadingIcon = if (ex.id == exercise.id) {
+                                        { Icon(Icons.Default.ViewInAr, contentDescription = null) }
+                                    } else null,
+                                    modifier = Modifier.testTag("pick_3d_exercise_${ex.id}")
+                                )
+                            }
                         }
                     }
-                } else {
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.testTag("character_3d_picker_row")
-                    ) {
-                        items(CharacterCatalog.characters, key = { it.key }) { ch ->
-                            FilterChip(
-                                selected = ch.key == character.key,
-                                onClick = {
-                                    selectedCharacterKey = ch.key
-                                    previewStageOverride = 0
-                                },
-                                label = { Text(ch.name) },
-                                leadingIcon = if (ch.key == character.key) {
-                                    { Icon(Icons.Default.ViewInAr, contentDescription = null) }
-                                } else null,
-                                modifier = Modifier.testTag("pick_3d_character_${ch.key}")
-                            )
+
+                    1 -> {
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.testTag("yoga_3d_picker_row")
+                        ) {
+                            items(Exercise3DCatalog.yogaPoses, key = { it.id }) { pose ->
+                                FilterChip(
+                                    selected = pose.id == yogaPose.id,
+                                    onClick = { selectedYogaId = pose.id },
+                                    label = { Text(pose.name) },
+                                    leadingIcon = if (pose.id == yogaPose.id) {
+                                        { Icon(Icons.Default.SelfImprovement, contentDescription = null) }
+                                    } else null,
+                                    modifier = Modifier.testTag("pick_3d_exercise_${pose.id}")
+                                )
+                            }
+                        }
+                    }
+
+                    else -> {
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.testTag("character_3d_picker_row")
+                        ) {
+                            items(CharacterCatalog.characters, key = { it.key }) { ch ->
+                                FilterChip(
+                                    selected = ch.key == character.key,
+                                    onClick = {
+                                        selectedCharacterKey = ch.key
+                                        previewStageOverride = 0
+                                    },
+                                    label = { Text(ch.name) },
+                                    leadingIcon = if (ch.key == character.key) {
+                                        { Icon(Icons.Default.ViewInAr, contentDescription = null) }
+                                    } else null,
+                                    modifier = Modifier.testTag("pick_3d_character_${ch.key}")
+                                )
+                            }
                         }
                     }
                 }
@@ -212,7 +309,7 @@ fun Exercise3DStudioScreen(
 
             // Main Reusable 3D/2D Viewer + Details Panel
             item {
-                val viewerHeight = if (isWide) 360.dp else 310.dp
+                val viewerHeight = if (isWide) 370.dp else 325.dp
                 if (isWide) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -226,16 +323,16 @@ fun Exercise3DStudioScreen(
                             allow3dViewer = config.characterViewer3dEnabled,
                             modifier = Modifier.weight(1.15f)
                         )
-                        if (studioTab == 0) {
+                        if (studioTab == 0 || studioTab == 1) {
                             ExerciseCoachingColumn(
-                                exercise = exercise,
+                                exercise = activeExerciseOrYoga,
                                 onLogPractice = {
                                     viewModel.completeSession(
-                                        title = "3D Form Practice: ${exercise.name}",
-                                        category = mapCategory(exercise.category),
-                                        durationMin = 8,
+                                        title = "3D Form Practice: ${activeExerciseOrYoga.name}",
+                                        category = mapCategory(activeExerciseOrYoga.category),
+                                        durationMin = if (activeExerciseOrYoga.isYogaPose) 10 else 8,
                                         xpAwarded = 30,
-                                        notes = "Practiced clean 3D form cues (${exercise.tempoLabel})."
+                                        notes = "Practiced clean 3D form cues (${activeExerciseOrYoga.tempoLabel})."
                                     )
                                 },
                                 modifier = Modifier.weight(1f)
@@ -259,16 +356,16 @@ fun Exercise3DStudioScreen(
                             reducedMotion = profile.reducedMotion,
                             allow3dViewer = config.characterViewer3dEnabled
                         )
-                        if (studioTab == 0) {
+                        if (studioTab == 0 || studioTab == 1) {
                             ExerciseCoachingColumn(
-                                exercise = exercise,
+                                exercise = activeExerciseOrYoga,
                                 onLogPractice = {
                                     viewModel.completeSession(
-                                        title = "3D Form Practice: ${exercise.name}",
-                                        category = mapCategory(exercise.category),
-                                        durationMin = 8,
+                                        title = "3D Form Practice: ${activeExerciseOrYoga.name}",
+                                        category = mapCategory(activeExerciseOrYoga.category),
+                                        durationMin = if (activeExerciseOrYoga.isYogaPose) 10 else 8,
                                         xpAwarded = 30,
-                                        notes = "Practiced clean 3D form cues (${exercise.tempoLabel})."
+                                        notes = "Practiced clean 3D form cues (${activeExerciseOrYoga.tempoLabel})."
                                     )
                                 }
                             )
@@ -367,13 +464,14 @@ private fun ExerciseCoachingColumn(
     onLogPractice: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val worldTheme = NexusTheme.templateTheme
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         NexusCard(
             variant = NexusCardVariant.Accent,
-            accentColor = NexusHotRed,
+            accentColor = worldTheme.accent,
             shape = RectangleShape
         ) {
             Row(
@@ -381,7 +479,7 @@ private fun ExerciseCoachingColumn(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                NexusTypography.MonoLabel(text = exercise.category, color = NexusHotRed)
+                NexusTypography.MonoLabel(text = exercise.category, color = worldTheme.accent)
                 NexusTypography.MonoLabel(text = exercise.difficulty, color = NexusGold)
             }
             Spacer(Modifier.height(4.dp))
@@ -398,7 +496,7 @@ private fun ExerciseCoachingColumn(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 exercise.targetMuscles.forEach { muscle ->
-                    NexusTypography.MonoBadge(text = muscle, accentColor = NexusHotRed)
+                    NexusTypography.MonoBadge(text = muscle, accentColor = worldTheme.accent)
                 }
             }
 
@@ -406,13 +504,16 @@ private fun ExerciseCoachingColumn(
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
             Spacer(Modifier.height(10.dp))
 
-            NexusTypography.MonoLabel(text = "STEP-BY-STEP 3D FORM CUES", color = NexusSage)
+            NexusTypography.MonoLabel(
+                text = if (exercise.isYogaPose) "STEP-BY-STEP 3D YOGA ALIGNMENT" else "STEP-BY-STEP 3D FORM CUES",
+                color = NexusSage
+            )
             Spacer(Modifier.height(6.dp))
             exercise.formCues.forEachIndexed { idx, cue ->
                 Row(modifier = Modifier.padding(vertical = 4.dp)) {
                     NexusTypography.MonoLabel(
                         text = "0${idx + 1}",
-                        color = NexusHotRed,
+                        color = worldTheme.accent,
                         modifier = Modifier.width(26.dp)
                     )
                     Text(
@@ -446,7 +547,7 @@ private fun ExerciseCoachingColumn(
 
             Spacer(Modifier.height(12.dp))
             NexusButton(
-                text = "Log 3D Form Practice (+30 XP)",
+                text = if (exercise.isYogaPose) "Log 3D Yoga Practice (+30 XP)" else "Log 3D Form Practice (+30 XP)",
                 onClick = onLogPractice,
                 variant = NexusButtonVariant.Primary,
                 fullWidth = true,

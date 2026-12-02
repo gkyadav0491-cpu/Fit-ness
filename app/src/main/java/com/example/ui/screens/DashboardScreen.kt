@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.AnimeTemplateCatalog
 import com.example.data.CharacterCatalog
 import com.example.data.DailyQuestParser
+import com.example.data.Exercise3DCatalog
 import com.example.data.WorkoutAnalyticsEngine
 import com.example.data.computeAchievements
 import com.example.i18n.LocalStrings
@@ -80,6 +81,7 @@ import com.example.ui.components.EditorialSectionHeader
 import com.example.ui.components.RankProgressStrip
 import com.example.ui.components.SafetyCharterNotice
 import com.example.ui.components.TemplateCoverArtwork
+import com.example.ui.components.UserStatsCard
 import com.example.ui.components.WorkoutAnalyticsSection
 import com.example.ui.theme.NexusDeepRed
 import com.example.ui.theme.NexusGold
@@ -88,11 +90,14 @@ import com.example.ui.theme.NexusSage
 import com.example.ui.theme.NexusSky
 import com.example.ui.theme.NexusTheme
 import com.example.viewmodel.NexusViewModel
+import com.example.viewmodel.UserStatsUiState
+import com.example.viewmodel.UserStatsViewModel
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DashboardScreen(
     viewModel: NexusViewModel,
+    userStatsViewModel: UserStatsViewModel? = null,
     onOpenSession: (String) -> Unit,
     onOpenAiCoach: () -> Unit,
     onOpenMode: (String) -> Unit,
@@ -119,6 +124,10 @@ fun DashboardScreen(
     val aiQuestsError by viewModel.aiQuestsError.collectAsState()
     val characters by viewModel.characters.collectAsState()
     val globalConfig by viewModel.globalConfig.collectAsState()
+    val fallbackUserStats by viewModel.userStats.collectAsState()
+    val statsUiState = userStatsViewModel?.uiState?.collectAsState()?.value
+    val activeUserStats = (statsUiState as? UserStatsUiState.Ready)?.stats ?: fallbackUserStats
+    val statsLeveledUpTo = (statsUiState as? UserStatsUiState.Ready)?.leveledUpTo
 
     val companion = remember(profile.selectedCharacterId) { CharacterCatalog.byKey(profile.selectedCharacterId) }
     val companionStage = remember(characters, companion.key) {
@@ -209,7 +218,30 @@ fun DashboardScreen(
             }
         }
 
-        // 1A. Active Fit Ness Protocol, Home/Gym Toggle & One-Command AI Quick Strip
+        // 1.5 Player XP, RPG Level & Fitness Attributes (Strength, Stamina, Agility)
+        item {
+            UserStatsCard(
+                stats = activeUserStats,
+                leveledUpTo = statsLeveledUpTo,
+                onDismissLevelUp = { userStatsViewModel?.dismissLevelUpNotice() },
+                onQuickLogWorkout = { title, category, durationMin, intensity ->
+                    userStatsViewModel?.recordCompletedWorkout(
+                        title = title,
+                        category = category,
+                        durationMin = durationMin,
+                        intensity = intensity
+                    )
+                    viewModel.logWorkoutWithIntensity(
+                        title = title,
+                        category = category,
+                        durationMin = durationMin,
+                        intensity = intensity
+                    )
+                }
+            )
+        }
+
+        // 1A. Active Fit Ness Anime World Protocol, Home/Gym Toggle & One-Command AI Quick Strip
         item {
             val activeProtocol = remember(profile.activeTemplateId) {
                 AnimeTemplateCatalog.byId(profile.activeTemplateId)
@@ -219,77 +251,117 @@ fun DashboardScreen(
             Card(
                 shape = RoundedCornerShape(18.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.5.dp, activeTheme.accent.copy(alpha = 0.55f)),
+                border = BorderStroke(1.5.dp, activeTheme.accent.copy(alpha = 0.65f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("dashboard_active_protocol_card")
             ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    // Franchise World Stage Banner (e.g., Solo Leveling Shadow Monarch Dungeon)
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(activeTheme.stageDarkBg)
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "ACTIVE PROTOCOL • ${activeTheme.auraName.uppercase()}",
+                                text = "${activeTheme.franchiseName.uppercase()} • ${activeTheme.missionLabel.uppercase()}",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = activeTheme.accent
+                                color = activeTheme.tertiaryGlow
                             )
                             Text(
-                                text = activeProtocol.name,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "${if (isGym) "Gym Equipment" else "Home Bodyweight"} • ${profile.preferredDurationMin}m • ${profile.defaultRestSeconds}s rest • 11 exercises",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = "${activeTheme.worldTitle} — ${activeTheme.heroName}",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = androidx.compose.ui.graphics.Color.White
                             )
                         }
-                        FilterChip(
-                            selected = isGym,
-                            onClick = {
-                                val nextEnv = if (isGym) "home" else "gym"
-                                viewModel.updateSettings(mapOf("trainingEnvironment" to nextEnv))
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = if (isGym) Icons.Default.FitnessCenter else Icons.Default.Home,
-                                    contentDescription = "Toggle Home or Gym mode",
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            },
-                            label = { Text(if (isGym) "Gym" else "Home") },
-                            modifier = Modifier.testTag("dashboard_env_toggle_chip")
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = activeTheme.accent.copy(alpha = 0.25f),
+                            border = BorderStroke(1.dp, activeTheme.accent)
+                        ) {
+                            Text(
+                                text = activeTheme.rankTitlePrefix.uppercase(),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = androidx.compose.ui.graphics.Color.White,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(
-                            onClick = { onOpenTemplateDetail(activeProtocol.id) },
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = activeTheme.accent),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(46.dp)
-                                .testTag("dashboard_open_active_protocol_btn")
+
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Start 11-Move Blueprint", fontWeight = FontWeight.Bold)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "ACTIVE PROTOCOL • ${activeTheme.auraName.uppercase()}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = activeTheme.accent
+                                )
+                                Text(
+                                    text = activeProtocol.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "${if (isGym) "Gym Equipment" else "Home Bodyweight"} • ${profile.preferredDurationMin}m • ${profile.defaultRestSeconds}s rest • 11 exercises",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            FilterChip(
+                                selected = isGym,
+                                onClick = {
+                                    val nextEnv = if (isGym) "home" else "gym"
+                                    viewModel.updateSettings(mapOf("trainingEnvironment" to nextEnv))
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = if (isGym) Icons.Default.FitnessCenter else Icons.Default.Home,
+                                        contentDescription = "Toggle Home or Gym mode",
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                label = { Text(if (isGym) "Gym" else "Home") },
+                                modifier = Modifier.testTag("dashboard_env_toggle_chip")
+                            )
                         }
-                        OutlinedButton(
-                            onClick = onOpenAiCoach,
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .height(46.dp)
-                                .testTag("dashboard_quick_one_command_btn")
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("AI Cmd")
+                            Button(
+                                onClick = { onOpenTemplateDetail(activeProtocol.id) },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = activeTheme.accent),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(46.dp)
+                                    .testTag("dashboard_open_active_protocol_btn")
+                            ) {
+                                Text("Start 11-Move Blueprint", fontWeight = FontWeight.Bold)
+                            }
+                            OutlinedButton(
+                                onClick = onOpenAiCoach,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .height(46.dp)
+                                    .testTag("dashboard_quick_one_command_btn")
+                            ) {
+                                Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("AI Cmd")
+                            }
                         }
                     }
                 }
@@ -672,11 +744,11 @@ fun DashboardScreen(
                         )
                         Column {
                             Text(
-                                text = "3D Model",
+                                text = "3D Studio",
                                 style = MaterialTheme.typography.titleSmall
                             )
                             Text(
-                                text = "10 Live Exercises",
+                                text = "${Exercise3DCatalog.exercises.size} Live 3D Models",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

@@ -6,7 +6,8 @@ import kotlin.math.sin
 
 /**
  * 3D biomechanical vector & articulated skeleton pose catalog for real-time interactive
- * 3D exercise demonstrations (rotate 360°, tilt pitch, slow-mo/play/pause, muscle highlights).
+ * 3D exercise and yoga demonstrations (rotate 360°, tilt pitch, zoom, slow-mo/play/pause,
+ * active muscle highlights, and Anime-world 3D environments).
  *
  * Coordinate space (meters, centered on training mat):
  *   x: right (+), left (-)
@@ -61,7 +62,11 @@ data class Exercise3DSpec(
     val easierModification: String,
     val formCues: List<String>,
     val poseAt: (phase: Float) -> Exercise3DPose
-)
+) {
+    val isYogaPose: Boolean
+        get() = category.contains("Yoga", ignoreCase = true) ||
+            category.contains("Balance", ignoreCase = true)
+}
 
 object Exercise3DCatalog {
 
@@ -294,42 +299,8 @@ object Exercise3DCatalog {
     // =========================================================================
     private fun yogaCobraDogPose(phase: Float): Exercise3DPose {
         val t = smoothWave(phase) // 0 = Downward Dog, 1 = Cobra
-        val dog = Exercise3DPose(
-            head = Vec3(0f, 0.44f, 0.34f),
-            neck = Vec3(0f, 0.56f, 0.24f),
-            chest = Vec3(0f, 0.66f, 0.14f),
-            pelvis = Vec3(0f, 0.96f, -0.22f),
-            shoulderL = Vec3(-0.19f, 0.58f, 0.24f),
-            shoulderR = Vec3(0.19f, 0.58f, 0.24f),
-            elbowL = Vec3(-0.20f, 0.32f, 0.44f),
-            elbowR = Vec3(0.20f, 0.32f, 0.44f),
-            wristL = Vec3(-0.20f, 0.04f, 0.62f),
-            wristR = Vec3(0.20f, 0.04f, 0.62f),
-            hipL = Vec3(-0.13f, 0.96f, -0.22f),
-            hipR = Vec3(0.13f, 0.96f, -0.22f),
-            kneeL = Vec3(-0.13f, 0.52f, -0.48f),
-            kneeR = Vec3(0.13f, 0.52f, -0.48f),
-            ankleL = Vec3(-0.13f, 0.06f, -0.74f),
-            ankleR = Vec3(0.13f, 0.06f, -0.74f)
-        )
-        val cobra = Exercise3DPose(
-            head = Vec3(0f, 0.72f, 0.64f),
-            neck = Vec3(0f, 0.56f, 0.58f),
-            chest = Vec3(0f, 0.46f, 0.48f),
-            pelvis = Vec3(0f, 0.11f, -0.02f),
-            shoulderL = Vec3(-0.20f, 0.48f, 0.48f),
-            shoulderR = Vec3(0.20f, 0.48f, 0.48f),
-            elbowL = Vec3(-0.22f, 0.24f, 0.42f),
-            elbowR = Vec3(0.22f, 0.24f, 0.42f),
-            wristL = Vec3(-0.20f, 0.04f, 0.54f),
-            wristR = Vec3(0.20f, 0.04f, 0.54f),
-            hipL = Vec3(-0.13f, 0.11f, -0.02f),
-            hipR = Vec3(0.13f, 0.11f, -0.02f),
-            kneeL = Vec3(-0.13f, 0.08f, -0.46f),
-            kneeR = Vec3(0.13f, 0.08f, -0.46f),
-            ankleL = Vec3(-0.13f, 0.06f, -0.88f),
-            ankleR = Vec3(0.13f, 0.06f, -0.88f)
-        )
+        val dog = downwardDogBasePose(0f)
+        val cobra = cobraBasePose(1f)
         return Exercise3DPose(
             head = lerpVec3(dog.head, cobra.head, t),
             neck = lerpVec3(dog.neck, cobra.neck, t),
@@ -347,6 +318,53 @@ object Exercise3DCatalog {
             kneeR = lerpVec3(dog.kneeR, cobra.kneeR, t),
             ankleL = lerpVec3(dog.ankleL, cobra.ankleL, t),
             ankleR = lerpVec3(dog.ankleR, cobra.ankleR, t)
+        )
+    }
+
+    private fun downwardDogBasePose(phase: Float): Exercise3DPose {
+        val breathe = sin(phase * 2f * PI.toFloat()) * 0.035f
+        val hipY = 0.98f + breathe
+        return Exercise3DPose(
+            head = Vec3(0f, 0.44f - breathe * 0.3f, 0.34f),
+            neck = Vec3(0f, 0.56f, 0.24f),
+            chest = Vec3(0f, 0.66f + breathe * 0.2f, 0.14f),
+            pelvis = Vec3(0f, hipY, -0.22f),
+            shoulderL = Vec3(-0.19f, 0.58f, 0.24f),
+            shoulderR = Vec3(0.19f, 0.58f, 0.24f),
+            elbowL = Vec3(-0.20f, 0.32f, 0.44f),
+            elbowR = Vec3(0.20f, 0.32f, 0.44f),
+            wristL = Vec3(-0.20f, 0.04f, 0.62f),
+            wristR = Vec3(0.20f, 0.04f, 0.62f),
+            hipL = Vec3(-0.13f, hipY, -0.22f),
+            hipR = Vec3(0.13f, hipY, -0.22f),
+            kneeL = Vec3(-0.13f, 0.52f + breathe * 0.2f, -0.48f),
+            kneeR = Vec3(0.13f, 0.52f + breathe * 0.2f, -0.48f),
+            ankleL = Vec3(-0.13f, 0.06f, -0.74f),
+            ankleR = Vec3(0.13f, 0.06f, -0.74f)
+        )
+    }
+
+    private fun cobraBasePose(phase: Float): Exercise3DPose {
+        val lift = 0.65f + smoothWave(phase) * 0.35f
+        val chestY = 0.24f + lift * 0.26f
+        val headY = chestY + 0.24f
+        return Exercise3DPose(
+            head = Vec3(0f, headY, 0.64f),
+            neck = Vec3(0f, chestY + 0.10f, 0.58f),
+            chest = Vec3(0f, chestY, 0.48f),
+            pelvis = Vec3(0f, 0.11f, -0.02f),
+            shoulderL = Vec3(-0.20f, chestY + 0.02f, 0.48f),
+            shoulderR = Vec3(0.20f, chestY + 0.02f, 0.48f),
+            elbowL = Vec3(-0.22f, 0.18f + lift * 0.08f, 0.42f),
+            elbowR = Vec3(0.22f, 0.18f + lift * 0.08f, 0.42f),
+            wristL = Vec3(-0.20f, 0.04f, 0.54f),
+            wristR = Vec3(0.20f, 0.04f, 0.54f),
+            hipL = Vec3(-0.13f, 0.11f, -0.02f),
+            hipR = Vec3(0.13f, 0.11f, -0.02f),
+            kneeL = Vec3(-0.13f, 0.08f, -0.46f),
+            kneeR = Vec3(0.13f, 0.08f, -0.46f),
+            ankleL = Vec3(-0.13f, 0.06f, -0.88f),
+            ankleR = Vec3(0.13f, 0.06f, -0.88f)
         )
     }
 
@@ -404,6 +422,60 @@ object Exercise3DCatalog {
             kneeR = Vec3(0.13f, 0.50f + liftR * 0.48f, 0.04f + liftR * 0.34f),
             ankleL = Vec3(-0.13f, 0.06f + liftL * 0.46f, -0.02f + liftL * 0.16f),
             ankleR = Vec3(0.13f, 0.06f + liftR * 0.46f, -0.02f + liftR * 0.16f)
+        )
+    }
+
+    // =========================================================================
+    // NEW YOGA POSES (16–20)
+    // =========================================================================
+    private fun warriorTwoPose(phase: Float): Exercise3DPose {
+        val sink = smoothWave(phase)
+        val pelvisY = 0.86f - sink * 0.14f
+        val chestY = pelvisY + 0.46f
+        val armLift = 0.03f * sin(phase * 2f * PI.toFloat())
+        return Exercise3DPose(
+            head = Vec3(0.04f, chestY + 0.24f, 0f),
+            neck = Vec3(0f, chestY + 0.10f, 0f),
+            chest = Vec3(0f, chestY, 0f),
+            pelvis = Vec3(0f, pelvisY, 0f),
+            shoulderL = Vec3(-0.22f, chestY + 0.04f, 0f),
+            shoulderR = Vec3(0.22f, chestY + 0.04f, 0f),
+            elbowL = Vec3(-0.52f, chestY + 0.03f + armLift, 0.02f),
+            elbowR = Vec3(0.52f, chestY + 0.03f + armLift, 0.02f),
+            wristL = Vec3(-0.82f, chestY + 0.02f + armLift, 0.04f),
+            wristR = Vec3(0.82f, chestY + 0.02f + armLift, 0.04f),
+            hipL = Vec3(-0.14f, pelvisY, 0f),
+            hipR = Vec3(0.14f, pelvisY, 0f),
+            kneeL = Vec3(-0.36f, 0.48f - sink * 0.05f, 0.02f),
+            kneeR = Vec3(0.48f + sink * 0.06f, 0.50f - sink * 0.06f, 0.08f),
+            ankleL = Vec3(-0.66f, 0.06f, 0f),
+            ankleR = Vec3(0.56f, 0.06f, 0.06f)
+        )
+    }
+
+    private fun chairBreathPose(phase: Float): Exercise3DPose {
+        val sink = 0.55f + smoothWave(phase) * 0.45f
+        val pelvisY = 0.92f - sink * 0.30f
+        val pelvisZ = -sink * 0.24f
+        val chestY = pelvisY + 0.42f
+        val chestZ = pelvisZ + sink * 0.18f
+        return Exercise3DPose(
+            head = Vec3(0f, chestY + 0.23f, chestZ + 0.07f),
+            neck = Vec3(0f, chestY + 0.09f, chestZ + 0.03f),
+            chest = Vec3(0f, chestY, chestZ),
+            pelvis = Vec3(0f, pelvisY, pelvisZ),
+            shoulderL = Vec3(-0.19f, chestY + 0.04f, chestZ),
+            shoulderR = Vec3(0.19f, chestY + 0.04f, chestZ),
+            elbowL = Vec3(-0.22f, chestY + 0.28f, chestZ + 0.16f),
+            elbowR = Vec3(0.22f, chestY + 0.28f, chestZ + 0.16f),
+            wristL = Vec3(-0.20f, chestY + 0.52f, chestZ + 0.32f),
+            wristR = Vec3(0.20f, chestY + 0.52f, chestZ + 0.32f),
+            hipL = Vec3(-0.12f, pelvisY, pelvisZ),
+            hipR = Vec3(0.12f, pelvisY, pelvisZ),
+            kneeL = Vec3(-0.12f, 0.48f, 0.06f + sink * 0.18f),
+            kneeR = Vec3(0.12f, 0.48f, 0.06f + sink * 0.18f),
+            ankleL = Vec3(-0.10f, 0.06f, 0.02f),
+            ankleR = Vec3(0.10f, 0.06f, 0.02f)
         )
     }
 
@@ -824,8 +896,112 @@ object Exercise3DCatalog {
                     ankleR = Vec3(0.12f, footY, footZ)
                 )
             }
+        ),
+        // =========================================================================
+        // 5 DEDICATED YOGA POSE 3D MODELS (16–20)
+        // =========================================================================
+        Exercise3DSpec(
+            id = "warrior_two_yoga",
+            name = "Warrior II Stance Flow",
+            category = "Yoga & Strength",
+            targetMuscles = listOf("Quads", "Hips", "Shoulders", "Core Poise"),
+            activeSegmentKeys = setOf("legs", "arms", "core"),
+            difficulty = "All Levels",
+            tempoLabel = "4s Inhale • 4s Deepen Stance",
+            defaultYawDeg = 18f,
+            defaultPitchDeg = 12f,
+            breathCue = "Inhale lengthening fingertips wide; exhale sinking calmly into your front knee.",
+            easierModification = "Shorten your stance width and rest hands on hips while building hip endurance.",
+            formCues = listOf(
+                "Stack front knee directly over the front ankle, never collapsing inward.",
+                "Keep shoulders stacked effortlessly over hips with soft relaxed jaw.",
+                "Gaze steadily over your extended front fingertips."
+            ),
+            poseAt = ::warriorTwoPose
+        ),
+        Exercise3DSpec(
+            id = "downward_dog_yoga",
+            name = "Downward-Facing Dog Hold",
+            category = "Yoga & Mobility",
+            targetMuscles = listOf("Hamstrings", "Calves", "Spine", "Shoulders"),
+            activeSegmentKeys = setOf("back", "legs", "arms"),
+            difficulty = "All Levels",
+            tempoLabel = "Isometric Breath Wave • 5 Breaths",
+            defaultYawDeg = 62f,
+            defaultPitchDeg = 15f,
+            breathCue = "Inhale lifting sit-bones high; exhale softening heels gently toward the floor.",
+            easierModification = "Bend knees generously so your spine stays long and comfortable.",
+            formCues = listOf(
+                "Press evenly through index-finger knuckles and thumb pads.",
+                "Create one clean diagonal line from wrists through shoulders to hips.",
+                "Relax your head between upper arms with ears aligned to biceps."
+            ),
+            poseAt = ::downwardDogBasePose
+        ),
+        Exercise3DSpec(
+            id = "tree_balance_yoga",
+            name = "Lotus Tree Balance Hold",
+            category = "Yoga & Balance",
+            targetMuscles = listOf("Ankle Stability", "Core", "Outer Hips", "Focus"),
+            activeSegmentKeys = setOf("legs", "core", "arms"),
+            difficulty = "All Levels",
+            tempoLabel = "Calm Hold • 4-6 Breath",
+            defaultYawDeg = 12f,
+            defaultPitchDeg = 10f,
+            breathCue = "Inhale growing tall through your crown; exhale grounding into your standing foot.",
+            easierModification = "Keep lifted toes lightly touching the mat near your ankle for gentle balance.",
+            formCues = listOf(
+                "Keep hips level and open the bent knee comfortably to the side.",
+                "Press foot gently against calf or ankle—avoid pressing on the knee joint.",
+                "Float arms upward into a calm lotus silhouette."
+            ),
+            poseAt = ::treeBalancePose
+        ),
+        Exercise3DSpec(
+            id = "cobra_stretch_yoga",
+            name = "Bhujangasana Cobra Stretch",
+            category = "Yoga & Recovery",
+            targetMuscles = listOf("Upper Back", "Chest Opener", "Core Stretch"),
+            activeSegmentKeys = setOf("back", "chest", "arms"),
+            difficulty = "All Levels",
+            tempoLabel = "3s Lift • 2s Breath Hold • 3s Lower",
+            defaultYawDeg = 58f,
+            defaultPitchDeg = 16f,
+            breathCue = "Inhale peeling chest forward and upward; exhale melting ribs gently down.",
+            easierModification = "Slide elbows under shoulders into Sphinx Pose for a milder lower-back curve.",
+            formCues = listOf(
+                "Keep elbows softly hugged toward your ribs rather than locked stiff.",
+                "Draw shoulders down and away from ears to open your collarbone.",
+                "Press tops of feet lightly into the mat to support your lower spine."
+            ),
+            poseAt = ::cobraBasePose
+        ),
+        Exercise3DSpec(
+            id = "chair_breath_yoga",
+            name = "Utkatasana Chair Breath Pose",
+            category = "Yoga & Strength",
+            targetMuscles = listOf("Quads", "Glutes", "Upper Back", "Ankles"),
+            activeSegmentKeys = setOf("legs", "glutes", "arms", "core"),
+            difficulty = "Beginner–Steady",
+            tempoLabel = "3s Sink • 3s Tall Breath Hold",
+            defaultYawDeg = 42f,
+            defaultPitchDeg = 14f,
+            breathCue = "Exhale sitting hips back into an invisible chair; inhale lifting heart and arms tall.",
+            easierModification = "Keep hands at heart center (prayer) and choose a shallower comfortable bend.",
+            formCues = listOf(
+                "Shift weight evenly into heels so toes can stay light and relaxed.",
+                "Keep knees aligned parallel over ankles without caving inward.",
+                "Draw ribs gently inward to keep the lower back neutral."
+            ),
+            poseAt = ::chairBreathPose
         )
     )
+
+    val yogaPoses: List<Exercise3DSpec>
+        get() = exercises.filter { it.isYogaPose }
+
+    val fitnessExercises: List<Exercise3DSpec>
+        get() = exercises.filterNot { it.isYogaPose }
 
     fun byId(id: String): Exercise3DSpec =
         exercises.firstOrNull { it.id == id } ?: exercises.first()
@@ -834,15 +1010,26 @@ object Exercise3DCatalog {
         val tag = template.focusTag.lowercase()
         val id = template.id.lowercase()
         return when {
-            id.contains("pushup") || id.contains("upper") || id.contains("jinwoo") || id.contains("maki") -> byId("pushups")
-            id.contains("squat") || id.contains("lower") || id.contains("backpack") || id.contains("hero_steady") -> byId("squats")
-            id.contains("core") || id.contains("isometric") -> byId("plank")
-            id.contains("lunge") || id.contains("toji") || id.contains("badminton") -> byId("lunges")
-            id.contains("mikasa") || id.contains("boxing") || id.contains("football") || id.contains("basketball") -> byId("high_knees")
-            id.contains("indoor") || id.contains("interval") -> byId("star_step")
-            id.contains("glute") || id.contains("pull") || id.contains("desk") || id.contains("parent") -> byId("glute_bridge")
-            id.contains("balance") || id.contains("gojo") || id.contains("limitless") || id.contains("yor") -> byId("tree_balance")
-            tag.contains("yoga") || tag.contains("sleep") || id.contains("violet") || id.contains("breath") || id.contains("spine") || id.contains("hip") -> byId("yoga_cobra_dog")
+            id.contains("jinwoo") || id.contains("pushup") || id.contains("upper") -> byId("pushups")
+            id.contains("limitless") || id.contains("gojo") || id.contains("balance") -> byId("tree_balance_yoga")
+            id.contains("hero_steady") || id.contains("saitama") || id.contains("squat") -> byId("squats")
+            id.contains("goku") || id.contains("burpee") -> byId("burpees")
+            id.contains("naruto") || id.contains("boruto") -> byId("high_knees")
+            id.contains("breath") || id.contains("tanjiro") -> byId("warrior_two_yoga")
+            id.contains("levi") || id.contains("scout") -> byId("pullups_rows")
+            id.contains("ichigo") || id.contains("reaper") -> byId("pike_pushups")
+            id.contains("luffy") || id.contains("pirate") -> byId("core_vups")
+            id.contains("asta") || id.contains("antimagic") -> byId("dips")
+            id.contains("natsu") || id.contains("dragon") -> byId("mountain_climbers")
+            id.contains("gon") || id.contains("nen") -> byId("lunges")
+            id.contains("deku") || id.contains("ofa") -> byId("squats")
+            id.contains("light") || id.contains("tactician") -> byId("plank")
+            id.contains("kaneki") || id.contains("ghoul") -> byId("mountain_climbers")
+            id.contains("denji") || id.contains("chainsaw") -> byId("burpees")
+            id.contains("senku") || id.contains("science") -> byId("chair_breath_yoga")
+            id.contains("meliodas") || id.contains("wrath") -> byId("pushups")
+            id.contains("mob") || id.contains("psychic") -> byId("star_step")
+            tag.contains("yoga") || tag.contains("sleep") -> byId("yoga_cobra_dog")
             tag.contains("agility") || tag.contains("martial") -> byId("mountain_climbers")
             tag.contains("running") || tag.contains("cardio") -> byId("high_knees")
             else -> byId("squats")
@@ -852,12 +1039,12 @@ object Exercise3DCatalog {
     fun recommendedForSession(sessionId: String, category: String): Exercise3DSpec = when {
         sessionId.contains("bodyweight") -> byId("squats")
         sessionId.contains("core") -> byId("glute_bridge")
-        sessionId.contains("balance") -> byId("tree_balance")
-        sessionId.contains("mobility") || sessionId.contains("yoga") || sessionId.contains("reset") -> byId("yoga_cobra_dog")
+        sessionId.contains("balance") -> byId("tree_balance_yoga")
+        sessionId.contains("mobility") || sessionId.contains("yoga") || sessionId.contains("reset") -> byId("warrior_two_yoga")
         sessionId.contains("walk") || sessionId.contains("low_impact") -> byId("star_step")
-        category == "yoga" -> byId("yoga_cobra_dog")
+        category == "yoga" -> byId("downward_dog_yoga")
         category == "endurance" -> byId("high_knees")
-        category == "recovery" -> byId("glute_bridge")
+        category == "recovery" -> byId("cobra_stretch_yoga")
         else -> byId("pushups")
     }
 }

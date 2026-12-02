@@ -367,16 +367,18 @@ fun CharacterLevelUpAuraCanvas(
         )
 
         when (auraStyle) {
-            com.example.ui.theme.LevelUpAuraStyle.SHADOW_MONARCH_RISE -> {
-                // Rising dark-violet shadow wisps + monarch crown sigil rings
-                for (i in 0 until 8) {
-                    val norm = (phase + i * 0.125f) % 1f
-                    val xOff = (kotlin.math.sin((i * 1.3 + phase * 6.28).toDouble()).toFloat()) * maxR * 0.65f
+            com.example.ui.theme.LevelUpAuraStyle.SHADOW_MONARCH_RISE,
+            com.example.ui.theme.LevelUpAuraStyle.CRIMSON_GHOUL_MIST,
+            com.example.ui.theme.LevelUpAuraStyle.ANTI_MAGIC_VORTEX -> {
+                // Rising dark shadow wisps + glowing monarch sigil ring
+                for (i in 0 until 10) {
+                    val norm = (phase + i * 0.1f) % 1f
+                    val xOff = (kotlin.math.sin((i * 1.3 + phase * 6.28).toDouble()).toFloat()) * maxR * 0.68f
                     val yPos = size.height * (1.05f - norm * 1.15f)
-                    val alpha = (1f - kotlin.math.abs(norm - 0.5f) * 2f).coerceIn(0f, 0.85f)
+                    val alpha = (1f - kotlin.math.abs(norm - 0.5f) * 2f).coerceIn(0f, 0.88f)
                     drawCircle(
                         color = if (i % 2 == 0) primaryAccent.copy(alpha = alpha) else secondaryAccent.copy(alpha = alpha),
-                        radius = (6f + (1f - norm) * 8f),
+                        radius = (5.5f + (1f - norm) * 8.5f),
                         center = Offset(cx + xOff, yPos)
                     )
                 }
@@ -388,62 +390,97 @@ fun CharacterLevelUpAuraCanvas(
                 )
             }
 
-            com.example.ui.theme.LevelUpAuraStyle.LIGHTNING_SURGE -> {
-                // High-voltage branching golden-orange lightning bolts radiating outward
-                for (b in 0 until 6) {
-                    val angle = (b * 60f + phase * 360f) * (kotlin.math.PI / 180.0)
-                    val r1 = maxR * 0.25f
+            com.example.ui.theme.LevelUpAuraStyle.LIGHTNING_SURGE,
+            com.example.ui.theme.LevelUpAuraStyle.CHAINSAW_SPARK_ROAR,
+            com.example.ui.theme.LevelUpAuraStyle.KARMA_SEAL_SURGE -> {
+                // High-voltage branching energy bolts radiating outward
+                for (b in 0 until 7) {
+                    val angle = (b * (360f / 7f) + phase * 360f) * (kotlin.math.PI / 180.0)
+                    val r1 = maxR * 0.24f
                     val r2 = maxR * 0.58f
-                    val r3 = maxR * 0.92f
-                    val jitter = if ((b + (phase * 10).toInt()) % 2 == 0) 0.18 else -0.18
+                    val r3 = maxR * 0.94f
+                    val jitter = if ((b + (phase * 10).toInt()) % 2 == 0) 0.19 else -0.19
                     val p0 = Offset(cx + (kotlin.math.cos(angle) * r1).toFloat(), cy + (kotlin.math.sin(angle) * r1).toFloat())
                     val p1 = Offset(cx + (kotlin.math.cos(angle + jitter) * r2).toFloat(), cy + (kotlin.math.sin(angle + jitter) * r2).toFloat())
                     val p2 = Offset(cx + (kotlin.math.cos(angle - jitter * 0.6) * r3).toFloat(), cy + (kotlin.math.sin(angle - jitter * 0.6) * r3).toFloat())
-                    drawLine(secondaryAccent.copy(alpha = 0.9f), p0, p1, strokeWidth = 3.2f, cap = StrokeCap.Round)
-                    drawLine(primaryAccent.copy(alpha = 0.85f), p1, p2, strokeWidth = 2.4f, cap = StrokeCap.Round)
+                    drawLine(secondaryAccent.copy(alpha = 0.92f), p0, p1, strokeWidth = 3.2f, cap = StrokeCap.Round)
+                    drawLine(primaryAccent.copy(alpha = 0.86f), p1, p2, strokeWidth = 2.4f, cap = StrokeCap.Round)
                 }
             }
 
-            com.example.ui.theme.LevelUpAuraStyle.FLAME_AURA_BURST -> {
-                // Crimson-amber expanding burst rings + blazing rising sparks
+            com.example.ui.theme.LevelUpAuraStyle.FLAME_AURA_BURST,
+            com.example.ui.theme.LevelUpAuraStyle.KI_SUPER_FLARE,
+            com.example.ui.theme.LevelUpAuraStyle.HERO_LIMIT_BREAK,
+            com.example.ui.theme.LevelUpAuraStyle.DRAGON_SIN_FLARE -> {
+                // Expanding burst shockwaves + blazing rising Ki/flame embers
                 for (ring in 0 until 3) {
                     val t = (phase + ring * 0.33f) % 1f
                     drawCircle(
-                        color = primaryAccent.copy(alpha = (1f - t) * 0.75f),
-                        radius = maxR * (0.24f + t * 0.74f),
+                        color = primaryAccent.copy(alpha = (1f - t) * 0.78f),
+                        radius = maxR * (0.24f + t * 0.76f),
                         center = Offset(cx, cy),
                         style = Stroke(width = (5f * (1f - t)).coerceAtLeast(1.5f))
                     )
                 }
-                for (s in 0 until 10) {
-                    val t = (phase * 1.4f + s * 0.1f) % 1f
-                    val ang = s * 0.628f
-                    val sx = cx + kotlin.math.cos(ang.toDouble()).toFloat() * maxR * 0.62f * t
-                    val sy = cy - t * maxR * 0.85f + 16f
+                for (s in 0 until 12) {
+                    val t = (phase * 1.4f + s * 0.083f) % 1f
+                    val ang = s * 0.523f
+                    val sx = cx + kotlin.math.cos(ang.toDouble()).toFloat() * maxR * 0.64f * t
+                    val sy = cy - t * maxR * 0.88f + 16f
                     drawCircle(
-                        color = secondaryAccent.copy(alpha = (1f - t) * 0.9f),
+                        color = secondaryAccent.copy(alpha = (1f - t) * 0.92f),
                         radius = (5f * (1f - t) + 2f),
                         center = Offset(sx, sy)
                     )
                 }
             }
 
+            com.example.ui.theme.LevelUpAuraStyle.SOUL_REAPER_SLASH,
+            com.example.ui.theme.LevelUpAuraStyle.SCOUT_BLADE_WIND,
+            com.example.ui.theme.LevelUpAuraStyle.BREATHING_SLASH_FLOW -> {
+                // Sweeping diagonal crescent blade arcs + swift wind ribbons
+                for (arc in 0 until 3) {
+                    val startAng = phase * 360f + arc * 120f
+                    val arcR = maxR * (0.48f + arc * 0.16f)
+                    drawArc(
+                        brush = Brush.sweepGradient(listOf(Color.Transparent, primaryAccent, secondaryAccent, NexusOffWhite)),
+                        startAngle = startAng,
+                        sweepAngle = 115f,
+                        useCenter = false,
+                        topLeft = Offset(cx - arcR, cy - arcR),
+                        size = Size(arcR * 2f, arcR * 2f),
+                        style = Stroke(width = 4.2f - arc * 0.8f, cap = StrokeCap.Round)
+                    )
+                }
+            }
+
+            com.example.ui.theme.LevelUpAuraStyle.CURSED_DOMAIN_VORTEX,
+            com.example.ui.theme.LevelUpAuraStyle.CHAKRA_SPIRAL_SURGE,
+            com.example.ui.theme.LevelUpAuraStyle.OCEAN_ADVENTURE_WAVE,
+            com.example.ui.theme.LevelUpAuraStyle.NEN_FOREST_PULSE,
+            com.example.ui.theme.LevelUpAuraStyle.TACTICIAN_SCALES,
+            com.example.ui.theme.LevelUpAuraStyle.SCIENCE_MATRIX,
+            com.example.ui.theme.LevelUpAuraStyle.PSYCHIC_DISTORTION,
             com.example.ui.theme.LevelUpAuraStyle.ENERGY_SHOCKWAVE -> {
-                // Limitless cyan-teal concentric precision rings + orbiting nodes
+                // Concentric precision domain/chakra rings + orbiting energy satellites
                 for (r in 0 until 3) {
                     val wave = (phase + r * 0.33f) % 1f
                     drawCircle(
-                        color = primaryAccent.copy(alpha = (1f - wave) * 0.7f),
-                        radius = maxR * (0.28f + wave * 0.68f),
+                        color = primaryAccent.copy(alpha = (1f - wave) * 0.75f),
+                        radius = maxR * (0.28f + wave * 0.70f),
                         center = Offset(cx, cy),
-                        style = Stroke(width = 2.6f)
+                        style = Stroke(width = 2.8f)
                     )
                 }
-                for (n in 0 until 4) {
-                    val theta = (phase * 360f + n * 90f) * (kotlin.math.PI / 180.0)
-                    val nx = cx + (kotlin.math.cos(theta) * maxR * 0.68f).toFloat()
-                    val ny = cy + (kotlin.math.sin(theta) * maxR * 0.36f).toFloat()
-                    drawCircle(color = secondaryAccent, radius = 5.5f, center = Offset(nx, ny))
+                for (n in 0 until 6) {
+                    val theta = (phase * 360f + n * 60f) * (kotlin.math.PI / 180.0)
+                    val nx = cx + (kotlin.math.cos(theta) * maxR * 0.70f).toFloat()
+                    val ny = cy + (kotlin.math.sin(theta) * maxR * 0.38f).toFloat()
+                    drawCircle(
+                        color = if (n % 2 == 0) secondaryAccent else NexusOffWhite,
+                        radius = 5.2f,
+                        center = Offset(nx, ny)
+                    )
                 }
             }
         }

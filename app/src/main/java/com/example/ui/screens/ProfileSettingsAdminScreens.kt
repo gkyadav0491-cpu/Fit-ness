@@ -104,11 +104,14 @@ import com.example.ui.components.BodyMetricsProfileSection
 import com.example.ui.components.DailyStreakBannerCard
 import com.example.ui.components.EditorialSectionHeader
 import com.example.ui.components.SafetyCharterNotice
+import com.example.ui.components.UserStatsCard
 import com.example.ui.components.WorkoutAnalyticsSection
 import com.example.ui.theme.NexusGold
 import com.example.ui.theme.NexusHotRed
 import com.example.ui.theme.NexusSage
 import com.example.viewmodel.NexusViewModel
+import com.example.viewmodel.UserStatsUiState
+import com.example.viewmodel.UserStatsViewModel
 
 @Composable
 fun MoreHubScreen(
@@ -193,6 +196,7 @@ private fun HubNavCard(
 @Composable
 fun ProfileScreen(
     viewModel: NexusViewModel,
+    userStatsViewModel: UserStatsViewModel? = null,
     onNavigate: (String) -> Unit = {},
     onEditQuestionnaire: () -> Unit = {},
     onBackToDashboard: () -> Unit = {}
@@ -203,6 +207,10 @@ fun ProfileScreen(
     val sessions by viewModel.sessions.collectAsState()
     val bodyMetrics by viewModel.bodyMetrics.collectAsState()
     val characters by viewModel.characters.collectAsState()
+    val fallbackUserStats by viewModel.userStats.collectAsState()
+    val statsUiState = userStatsViewModel?.uiState?.collectAsState()?.value
+    val activeUserStats = (statsUiState as? UserStatsUiState.Ready)?.stats ?: fallbackUserStats
+    val statsLeveledUpTo = (statsUiState as? UserStatsUiState.Ready)?.leveledUpTo
 
     var displayName by remember(profile.displayName) { mutableStateOf(profile.displayName) }
     var bioText by remember(profile.goalSummary) { mutableStateOf(profile.goalSummary) }
@@ -385,6 +393,15 @@ fun ProfileScreen(
                     }
                 }
             }
+        }
+
+        // Player RPG Attributes (XP, Level, Strength, Stamina, Agility)
+        item {
+            UserStatsCard(
+                stats = activeUserStats,
+                leveledUpTo = statsLeveledUpTo,
+                onDismissLevelUp = { userStatsViewModel?.dismissLevelUpNotice() }
+            )
         }
 
         // Muscular Anime Avatar Selector (6 curated anime fighter avatars)

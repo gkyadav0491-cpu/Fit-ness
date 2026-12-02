@@ -186,8 +186,10 @@ object WorkoutAnalyticsEngine {
     }
 
     /**
-     * Computes consecutive daily streak metrics and a rolling 7-day activity strip
-     * from both logged [CompletedSession] entries and persisted daily check-in date keys.
+     * Computes consecutive daily streak metrics, 30-day active count, unlocked milestones,
+     * and a rolling 7-day activity strip using pure local calendar date arithmetic
+     * (`Calendar.add(Calendar.DAY_OF_YEAR, -1)`) so DST transitions (23h/25h days) and
+     * timezone shifts never falsely break streaks.
      */
     fun computeDailyStreak(
         sessions: List<CompletedSession>,
@@ -199,17 +201,20 @@ object WorkoutAnalyticsEngine {
         val dayFormatter = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { isLenient = false }
         val shortDayFormatter = SimpleDateFormat("EEE", Locale.US)
 
-        val todayStart = startOfDayMillis(nowMillis)
-        val todayKey = dayFormatter.format(Date(todayStart))
-        val workoutDayStarts = mutableSetOf<Long>()
-        val checkInDayStarts = mutableSetOf<Long>()
+        val todayCal = localMidnightCalendar(nowMillis)
+        val todayKey = dayFormatter.format(todayCal.time)
+        val yesterdayCal = (todayCal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -1) }
+        val yesterdayKey = dayFormatter.format(yesterdayCal.time)
+
+        val workoutDateKeys = mutableSetOf<String>()
+        val checkInKeys = mutableSetOf<String>()
 
         sessions.forEach { session ->
             val ts = session.completedAt?.toDate()?.time ?: nowMillis
-            workoutDayStarts += startOfDayMillis(ts)
+            workoutDateKeys += dayFormatter.format(localMidnightCalendar(ts).time)
         }
         if (includeTodaySession) {
-            workoutDayStarts += todayStart
+            workoutDateKeys += todayKey
         }
 
         val combinedCheckInKeys = buildSet {
@@ -222,7 +227,7 @@ object WorkoutAnalyticsEngine {
                 try {
                     val parsed = dayFormatter.parse(key)
                     if (parsed != null) {
-                        checkInDayStarts += startOfDayMillis(parsed.time)
+                        checkInKeys += dayFormatter.format(parsed)
                     }
                 } catch (_: Exception) {
                     // Ignore malformed keys safely
@@ -230,58 +235,79 @@ object WorkoutAnalyticsEngine {
             }
         }
 
-        val activeDayStarts = workoutDayStarts + checkInDayStarts
-        val workoutLoggedToday = todayStart in workoutDayStarts
-        val checkedInToday = (todayStart in checkInDayStarts) || (lastCheckInDateKey.trim() == todayKey)
-        val activeToday = todayStart in activeDayStarts
-        val yesterdayStart = todayStart - MILLIS_PER_DAY
+        val activeDateKeys = workoutDateKeys + checkInKeys
+        val workoutLoggedToday = todayKey in workoutDateKeys
+        val checkedInToday = (todayKey in checkInKeys) || (lastCheckInDateKey.trim() == todayKey)
+        val activeToday = todayKey in activeDateKeys
 
-        // Current streak counts backward from today if active today, else from yesterday
-        val anchorDay = when {
-            activeToday -> todayStart
-            yesterdayStart in activeDayStarts -> yesterdayStart
+        // Current streak walks backward day-by-day on the local calendar (DST-safe)
+        val cursorCal: Calendar? = when {
+            activeToday -> todayCal.clone() as Calendar
+            yesterdayKey in activeDateKeys -> yesterdayCal.clone() as Calendar
             else -> null
         }
 
         var currentStreak = 0
-        if (anchorDay != null) {
-            var cursor = anchorDay
-            while (cursor in activeDayStarts) {
+        if (cursorCal != null) {
+            while (dayFormatter.format(cursorCal.time) in activeDateKeys) {
                 currentStreak += 1
-                cursor -= MILLIS_PER_DAY
+                cursorCal.add(Calendar.DAY_OF_YEAR, -1)
             }
         }
 
-        // Longest streak across all distinct active calendar days
-        val sortedDays = activeDayStarts.sorted()
+        // Longest streak across all distinct active local calendar dates
+        val sortedKeys = activeDateKeys.sorted()
         var longestStreak = 0
         var run = 0
-        var prevDay: Long? = null
-        sortedDays.forEach { day ->
-            val previous = prevDay
-            if (previous != null && (day - previous) in (MILLIS_PER_DAY - 3_600_000L)..(MILLIS_PER_DAY + 3_600_000L)) {
+        var expectedNextKey: String? = null
+        sortedKeys.forEach { key ->
+            if (expectedNextKey != null && key == expectedNextKey) {
                 run += 1
             } else {
                 run = 1
             }
             if (run > longestStreak) longestStreak = run
-            prevDay = day
+            expectedNextKey = try {
+                val parsed = dayFormatter.parse(key)
+                if (parsed != null) {
+                    val nextCal = Calendar.getInstance().apply {
+                        time = parsed
+                        add(Calendar.DAY_OF_YEAR, 1)
+                    }
+                    dayFormatter.format(nextCal.time)
+                } else {
+                    null
+                }
+            } catch (_: Exception) {
+                null
+            }
         }
 
+        // Rolling 7-day cadence strip using pure local Calendar days
         val last7Days = (6 downTo 0).map { daysAgo ->
-            val dayStart = todayStart - daysAgo * MILLIS_PER_DAY
-            val date = Date(dayStart)
+            val cal = (todayCal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -daysAgo) }
+            val key = dayFormatter.format(cal.time)
             DayStreakCell(
-                dateKey = dayFormatter.format(date),
-                shortLabel = shortDayFormatter.format(date).uppercase(Locale.US).take(3),
-                active = dayStart in activeDayStarts,
+                dateKey = key,
+                shortLabel = shortDayFormatter.format(cal.time).uppercase(Locale.US).take(3),
+                active = key in activeDateKeys,
                 isToday = daysAgo == 0
             )
         }
 
-        val milestones = listOf(3, 7, 14, 21, 30, 60, 100)
-        val nextMilestone = milestones.firstOrNull { it > currentStreak } ?: (currentStreak + 30)
+        // Rolling 30-day active count
+        var activeLast30 = 0
+        val rolling30 = todayCal.clone() as Calendar
+        for (i in 0 until 30) {
+            if (dayFormatter.format(rolling30.time) in activeDateKeys) {
+                activeLast30 += 1
+            }
+            rolling30.add(Calendar.DAY_OF_YEAR, -1)
+        }
 
+        val milestoneTiers = listOf(3, 7, 14, 30, 60, 100)
+        val unlockedMilestones = milestoneTiers.filter { longestStreak >= it || currentStreak >= it }
+        val nextMilestone = milestoneTiers.firstOrNull { it > currentStreak } ?: (currentStreak + 30)
         val flameTier = flameTierForStreak(currentStreak, activeToday)
 
         return DailyStreakSummary(
@@ -293,7 +319,9 @@ object WorkoutAnalyticsEngine {
             checkedInToday = checkedInToday,
             workoutLoggedToday = workoutLoggedToday,
             flameTierLabel = flameTierFor(currentStreak),
-            flameTier = flameTier
+            flameTier = flameTier,
+            activeDaysLast30 = activeLast30,
+            unlockedMilestones = unlockedMilestones
         )
     }
 
@@ -313,16 +341,14 @@ object WorkoutAnalyticsEngine {
         else -> StreakFlameTier.EMBER
     }
 
-    private fun startOfDayMillis(timestampMillis: Long): Long {
-        val cal = Calendar.getInstance().apply {
+    private fun localMidnightCalendar(timestampMillis: Long): Calendar =
+        Calendar.getInstance().apply {
             timeInMillis = timestampMillis
             set(Calendar.HOUR_OF_DAY, 0)
             set(Calendar.MINUTE, 0)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
         }
-        return cal.timeInMillis
-    }
 }
 
 enum class StreakFlameTier(val label: String, val intensityLevel: Int) {
@@ -349,6 +375,8 @@ data class DailyStreakSummary(
     val checkedInToday: Boolean = false,
     val workoutLoggedToday: Boolean = false,
     val flameTierLabel: String = "Dormant Ember",
-    val flameTier: StreakFlameTier = StreakFlameTier.EMBER
+    val flameTier: StreakFlameTier = StreakFlameTier.EMBER,
+    val activeDaysLast30: Int = 0,
+    val unlockedMilestones: List<Int> = emptyList()
 )
 

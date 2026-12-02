@@ -517,13 +517,116 @@ fun DailyCheckInFlameCard(
                 }
             }
 
-            // 2. Rolling 7-Day Flame Strip + Daily Check-In Controls
+            // 2. Daily Status + 30-Day Active + Milestone Badges + Rolling 7-Day Flame Strip
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = RectangleShape,
+                        color = if (streak.workoutLoggedToday) NexusSage.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                        border = BorderStroke(
+                            1.dp,
+                            if (streak.workoutLoggedToday) NexusSage else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (streak.workoutLoggedToday) Icons.Default.CheckCircle else Icons.Default.Bolt,
+                                contentDescription = null,
+                                tint = if (streak.workoutLoggedToday) NexusSage else NexusGold,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = if (streak.workoutLoggedToday) "Workout Done Today" else "Ready to Train",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (streak.workoutLoggedToday) NexusSage else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+
+                    Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = RectangleShape,
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "30D: ${streak.activeDaysLast30}d",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "BEST: ${streak.longestStreakDays}d",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = NexusGold
+                            )
+                        }
+                    }
+                }
+
+                // Streak Milestone Badges (3d / 7d / 14d / 30d / 60d / 100d)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    val milestones = listOf(3, 7, 14, 30, 60, 100)
+                    milestones.forEach { m ->
+                        val unlocked = m in streak.unlockedMilestones || streak.longestStreakDays >= m
+                        val isNext = !unlocked && m == streak.nextMilestoneDays
+                        Surface(
+                            modifier = Modifier.weight(1f),
+                            shape = RectangleShape,
+                            color = when {
+                                unlocked -> NexusGold.copy(alpha = 0.22f)
+                                isNext -> NexusHotRed.copy(alpha = 0.12f)
+                                else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                            },
+                            border = BorderStroke(
+                                1.dp,
+                                when {
+                                    unlocked -> NexusGold
+                                    isNext -> NexusHotRed.copy(alpha = 0.7f)
+                                    else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                                }
+                            )
+                        ) {
+                            Text(
+                                text = "${m}d",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (unlocked || isNext) FontWeight.ExtraBold else FontWeight.Medium,
+                                color = when {
+                                    unlocked -> NexusGold
+                                    isNext -> NexusHotRed
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.padding(vertical = 4.dp),
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
+                        }
+                    }
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)

@@ -118,6 +118,7 @@ import com.example.ui.theme.NexusFitnessTheme
 import com.example.ui.theme.NexusHotRed
 import com.example.ui.theme.NexusTheme
 import com.example.viewmodel.NexusViewModel
+import com.example.viewmodel.UserStatsViewModel
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.launch
 
@@ -423,11 +424,20 @@ private fun AuthenticatedAppNavigation(
     onSignOut: () -> Unit
 ) {
     val profile by viewModel.profile.collectAsState()
+    val sessions by viewModel.sessions.collectAsState()
     val profileLoaded by viewModel.profileLoaded.collectAsState()
     val statusBanner by viewModel.statusBanner.collectAsState()
     val levelUpRank by viewModel.levelUpRank.collectAsState()
     val workoutCelebration by viewModel.workoutCelebration.collectAsState()
     val showLaunchQuestionnaire by viewModel.showLaunchQuestionnaire.collectAsState()
+
+    val userStatsViewModel: UserStatsViewModel = viewModel(
+        key = "user_stats_${viewModel.currentUserId}"
+    )
+
+    LaunchedEffect(profile, sessions) {
+        userStatsViewModel.syncFromSessions(profile, sessions)
+    }
 
     val strings = remember(profile.language) { stringsFor(profile.language) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -710,6 +720,7 @@ private fun AuthenticatedAppNavigation(
                                 AppNavHost(
                                     navController = navController,
                                     viewModel = viewModel,
+                                    userStatsViewModel = userStatsViewModel,
                                     reducedMotion = profile.reducedMotion,
                                     isDesktopMode = isDesktopMode,
                                     layoutMode = layoutMode,
@@ -754,6 +765,7 @@ private fun AuthenticatedAppNavigation(
 private fun AppNavHost(
     navController: NavHostController,
     viewModel: NexusViewModel,
+    userStatsViewModel: UserStatsViewModel,
     reducedMotion: Boolean,
     isDesktopMode: Boolean,
     layoutMode: DisplayLayoutMode,
@@ -792,6 +804,7 @@ private fun AppNavHost(
         composable(AppDestination.Dashboard.route) {
             DashboardScreen(
                 viewModel = viewModel,
+                userStatsViewModel = userStatsViewModel,
                 onOpenSession = { id -> navController.navigate(AppDestination.SessionDetail.createRoute(id)) },
                 onOpenAiCoach = { onNavigateTopLevel(AppDestination.AiCoach.route) },
                 onOpenMode = { mode -> navController.navigate(AppDestination.Library.createRoute(mode)) },
@@ -958,6 +971,7 @@ private fun AppNavHost(
         composable(AppDestination.Profile.route) {
             ProfileScreen(
                 viewModel = viewModel,
+                userStatsViewModel = userStatsViewModel,
                 onNavigate = { route ->
                     if (route == AppDestination.Dashboard.route) onBackToDashboard()
                     else navController.navigate(route) { launchSingleTop = true }

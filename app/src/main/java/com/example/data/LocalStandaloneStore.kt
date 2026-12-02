@@ -62,6 +62,10 @@ internal class LocalStandaloneStore(
             ?.putString("selectedCharacterId", profile.selectedCharacterId)
             ?.putInt("totalXp", profile.totalXp)
             ?.putInt("completedSessionsCount", profile.completedSessionsCount)
+            ?.putBoolean("onboardingDone", profile.onboardingDone)
+            ?.putString("dailyCheckIn", profile.dailyCheckIn)
+            ?.putString("lastCheckInDateKey", profile.lastCheckInDateKey)
+            ?.putString("checkInDates", profile.checkInDates.joinToString(","))
             ?.putBoolean("darkMode", profile.darkMode)
             ?.putBoolean("reducedMotion", profile.reducedMotion)
             ?.putBoolean("remindersEnabled", profile.remindersEnabled)
@@ -75,7 +79,7 @@ internal class LocalStandaloneStore(
             ?.putString("activeTemplateId", profile.activeTemplateId)
             ?.putString("preferredWorkoutDays", profile.preferredWorkoutDays.joinToString(","))
             ?.putInt("defaultRestSeconds", profile.defaultRestSeconds)
-            ?.apply()
+            ?.commit()
     }
 
     fun observeProfile(): Flow<UserProfile?> = profileFlow
@@ -100,6 +104,11 @@ internal class LocalStandaloneStore(
                 ?: defaultName.trim().ifBlank { "Athlete" }.take(50)
             val savedXp = prefs?.getInt("totalXp", 0) ?: 0
             val savedChar = prefs?.getString("selectedCharacterId", "kuro") ?: "kuro"
+            val savedCheckInDates = prefs?.getString("checkInDates", "")
+                ?.split(",")
+                ?.map { it.trim() }
+                ?.filter { it.isNotBlank() }
+                ?: emptyList()
             val initial = UserProfile(
                 id = userId,
                 userId = userId,
@@ -112,7 +121,10 @@ internal class LocalStandaloneStore(
                 selectedCharacterId = savedChar,
                 totalXp = savedXp,
                 completedSessionsCount = prefs?.getInt("completedSessionsCount", 0) ?: 0,
-                onboardingDone = true,
+                dailyCheckIn = prefs?.getString("dailyCheckIn", "") ?: "",
+                lastCheckInDateKey = prefs?.getString("lastCheckInDateKey", "") ?: "",
+                checkInDates = savedCheckInDates,
+                onboardingDone = prefs?.getBoolean("onboardingDone", false) ?: true,
                 darkMode = prefs?.getBoolean("darkMode", false) ?: false,
                 reducedMotion = prefs?.getBoolean("reducedMotion", false) ?: false,
                 remindersEnabled = prefs?.getBoolean("remindersEnabled", false) ?: false,
@@ -494,7 +506,7 @@ internal class LocalStandaloneStore(
     }
 
     fun resetLocalData(userId: String): Result<Unit> {
-        prefs?.edit()?.clear()?.apply()
+        prefs?.edit()?.clear()?.commit()
         sessionsFlow.value = emptyList()
         routinesFlow.value = emptyList()
         weeklyPlanFlow.value = emptyList()

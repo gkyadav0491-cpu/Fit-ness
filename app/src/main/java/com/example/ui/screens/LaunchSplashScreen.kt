@@ -62,9 +62,9 @@ import com.example.ui.theme.NexusViolet
 import kotlinx.coroutines.delay
 
 /**
- * Stage 1 — Launch Splash Animation (`SPLASH`).
- * Renders a crisp Light Theme ~1.8s GPU-accelerated Fit Ness splash with the official brand logo,
- * glowing energy ring, and smooth spring scale/fade reveal before entering the Awakening Story.
+ * Stage 1 — Launch Splash Animation (`SPLASH`, ~1.5s).
+ * Renders a crisp Light Theme GPU-accelerated FIT NESS splash with the official brand logo,
+ * glowing energy ring, and smooth spring scale/fade reveal while restoring saved auth state.
  */
 @Composable
 fun LaunchSplashScreen(
@@ -75,9 +75,9 @@ fun LaunchSplashScreen(
 
     LaunchedEffect(Unit) {
         revealed = true
-        delay(1500L)
+        delay(1240L)
         fadingOut = true
-        delay(280L)
+        delay(260L)
         onSplashFinished()
     }
 
@@ -95,7 +95,7 @@ fun LaunchSplashScreen(
             revealed -> 1f
             else -> 0f
         },
-        animationSpec = tween(durationMillis = if (fadingOut) 260 else 420, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = if (fadingOut) 240 else 380, easing = FastOutSlowInEasing),
         label = "splash_content_alpha"
     )
 
@@ -149,7 +149,6 @@ fun LaunchSplashScreen(
                 modifier = Modifier.size(164.dp),
                 contentAlignment = Alignment.Center
             ) {
-                // GPU-composited glowing rotating energy ring
                 Canvas(
                     modifier = Modifier
                         .fillMaxSize()
@@ -159,7 +158,6 @@ fun LaunchSplashScreen(
                             scaleY = ringPulse
                         }
                 ) {
-                    val radius = size.minDimension * 0.44f
                     val center = Offset(size.width / 2f, size.height / 2f)
                     drawCircle(
                         brush = Brush.radialGradient(
@@ -204,7 +202,7 @@ fun LaunchSplashScreen(
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.ic_fit_ness_brand_logo),
-                        contentDescription = "Fit Ness app icon",
+                        contentDescription = "FIT NESS app icon",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxSize()
@@ -216,7 +214,7 @@ fun LaunchSplashScreen(
             Spacer(Modifier.height(24.dp))
 
             Text(
-                text = "Fit Ness",
+                text = "FIT NESS",
                 style = MaterialTheme.typography.displaySmall,
                 fontWeight = FontWeight.Black,
                 color = FitNessSlateInk,

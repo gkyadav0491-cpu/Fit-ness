@@ -174,39 +174,41 @@ private fun RealTemplatesLibraryTab(
     val filters = listOf(
         "All",
         "Strength",
-        "Agility & Martial",
+        "Agility",
         "Calisthenics",
         "Cardio & Speed",
-        "Yoga & Balance",
-        "Heroines"
+        "Endurance",
+        "Breath & Yoga",
+        "Consistency"
     )
 
     val visibleTemplates = remember(selectedFilter, searchQuery) {
         val byCategory = when (selectedFilter) {
             "All" -> AnimeTemplateCatalog.templates
             "Strength" -> AnimeTemplateCatalog.templates.filter {
-                it.focusTag.contains("Strength", ignoreCase = true) ||
-                    it.focusTag.contains("Consistency", ignoreCase = true)
+                it.focusTag.contains("Strength", ignoreCase = true)
             }
-            "Agility & Martial" -> AnimeTemplateCatalog.templates.filter {
-                it.focusTag.contains("Agility", ignoreCase = true) ||
-                    it.focusTag.contains("Martial", ignoreCase = true)
+            "Agility" -> AnimeTemplateCatalog.templates.filter {
+                it.focusTag.contains("Agility", ignoreCase = true)
             }
             "Calisthenics" -> AnimeTemplateCatalog.templates.filter {
                 it.focusTag.contains("Calisthenics", ignoreCase = true)
             }
             "Cardio & Speed" -> AnimeTemplateCatalog.templates.filter {
                 it.focusTag.contains("Cardio", ignoreCase = true) ||
-                    it.focusTag.contains("Running", ignoreCase = true) ||
                     it.focusTag.contains("Speed", ignoreCase = true)
             }
-            "Yoga & Balance" -> AnimeTemplateCatalog.templates.filter {
+            "Endurance" -> AnimeTemplateCatalog.templates.filter {
+                it.focusTag.contains("Endurance", ignoreCase = true)
+            }
+            "Breath & Yoga" -> AnimeTemplateCatalog.templates.filter {
                 it.focusTag.contains("Yoga", ignoreCase = true) ||
                     it.focusTag.contains("Breath", ignoreCase = true) ||
-                    it.focusTag.contains("Balance", ignoreCase = true) ||
-                    it.focusTag.contains("Mobility", ignoreCase = true)
+                    it.focusTag.contains("Balance", ignoreCase = true)
             }
-            "Heroines" -> AnimeTemplateCatalog.templates.filter { it.isHeroineSpotlight }
+            "Consistency" -> AnimeTemplateCatalog.templates.filter {
+                it.focusTag.contains("Consistency", ignoreCase = true)
+            }
             else -> AnimeTemplateCatalog.templates
         }
         val q = searchQuery.trim().lowercase()
@@ -215,9 +217,12 @@ private fun RealTemplatesLibraryTab(
         } else {
             byCategory.filter { tpl ->
                 tpl.name.lowercase().contains(q) ||
+                    tpl.franchiseName.lowercase().contains(q) ||
+                    tpl.heroCharacterName.lowercase().contains(q) ||
                     tpl.inspiration.lowercase().contains(q) ||
                     tpl.focusTag.lowercase().contains(q) ||
-                    tpl.tagline.lowercase().contains(q)
+                    tpl.tagline.lowercase().contains(q) ||
+                    tpl.relatedCharacters.any { it.name.lowercase().contains(q) }
             }
         }
     }
@@ -231,8 +236,8 @@ private fun RealTemplatesLibraryTab(
     ) {
         item {
             EditorialSectionHeader(
-                eyebrow = "ANIME PROTOCOL CATALOG // ${AnimeTemplateCatalog.templates.size} UNIQUE PROGRAMS",
-                title = "ANIME TRAINING PROTOCOLS",
+                eyebrow = "20 ANIME FRANCHISE WORLDS // ZERO DUPLICATES",
+                title = "ANIME TRAINING WORLDS",
                 action = {
                     NexusButton(
                         text = "Routines",
@@ -244,7 +249,7 @@ private fun RealTemplatesLibraryTab(
             )
             Spacer(Modifier.height(6.dp))
             NexusTypography.Body(
-                text = "${AnimeTemplateCatalog.templates.size} unique anime-inspired training protocols—each with character story, power stats, 11 Home/Gym exercises, live 3D previews, 7-day schedules, and paired fuel plans.",
+                text = "Choose from ${AnimeTemplateCatalog.templates.size} unique Anime worlds—each with its own theme, 3D environment, hero story, franchise allies, 11 Home/Gym drills, and paired fuel plan.",
                 small = true
             )
             Spacer(Modifier.height(10.dp))
@@ -253,7 +258,7 @@ private fun RealTemplatesLibraryTab(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Search anime protocols (Jin-Woo, Toji, Goku, Baki, Zoro, Gojo, Mikasa...)") },
+                placeholder = { Text("Search franchises or heroes (Solo Leveling, Gojo, Luffy, Goku, Levi, Asta...)") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search templates") },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
@@ -263,7 +268,7 @@ private fun RealTemplatesLibraryTab(
                     }
                 },
                 singleLine = true,
-                shape = RectangleShape,
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("templates_search_input")
@@ -426,21 +431,22 @@ private fun RealStudioTemplateCard(
             }
         }
 
-        // Real Structured Metric Strip (Duration • Rhythm • 3D Model • Life Plan)
+        // Real Structured Metric Strip (Duration • Rhythm • 3D World • Allies)
+        val worldTheme = remember(template.id) { templateVisualThemeFor(template.id) }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                .background(worldTheme.containerTint.copy(alpha = 0.45f))
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             MetricCell(label = "SESSION", value = "${template.avgDurationMin} MIN")
             MetricCell(label = "WEEKLY", value = "${template.weeklyDays} DAYS")
-            MetricCell(label = "3D DEMO", value = recommended3d.name.substringBefore(" "))
+            MetricCell(label = "3D STAGE", value = worldTheme.franchiseName.substringBefore(" "))
             MetricCell(
-                label = "DOSSIER",
-                value = if (template.isHeroineSpotlight) "HER LIFE" else "FULL LIFE",
+                label = "ALLIES",
+                value = "${template.relatedCharacters.size} HEROES",
                 highlight = true
             )
         }
@@ -838,6 +844,114 @@ fun TemplateDetailScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(10.dp)
                     )
+                }
+            }
+        }
+
+        // Anime World Atmosphere Banner + Franchise Allies & Related Characters
+        if (template.relatedCharacters.isNotEmpty()) {
+            item {
+                EditorialSectionHeader(
+                    eyebrow = "${templateVisual.worldTitle.uppercase()} // ${templateVisual.missionLabel.uppercase()}",
+                    title = "FRANCHISE ALLIES & RELATED CHARACTERS"
+                )
+                Spacer(Modifier.height(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = templateVisual.stageDarkBg,
+                    border = BorderStroke(1.5.dp, templateVisual.accent.copy(alpha = 0.65f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("franchise_allies_card")
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(
+                                        templateVisual.stageDarkBg,
+                                        templateVisual.stageMidBg.copy(alpha = 0.92f)
+                                    )
+                                )
+                            )
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "${templateVisual.franchiseName} World",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Black,
+                                color = Color.White
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = templateVisual.accent.copy(alpha = 0.25f),
+                                border = BorderStroke(1.dp, templateVisual.stageGridColor.copy(alpha = 0.65f))
+                            ) {
+                                Text(
+                                    text = templateVisual.rankTitlePrefix.uppercase(),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = templateVisual.tertiaryGlow,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                        Text(
+                            text = "Supporting heroes from ${templateVisual.franchiseName} live right here inside this world—keeping your main catalog clean with 1 signature template per franchise.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.78f)
+                        )
+                        template.relatedCharacters.forEach { ally ->
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color.White.copy(alpha = 0.08f),
+                                border = BorderStroke(1.dp, templateVisual.stageGridColor.copy(alpha = 0.30f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = ally.name,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = Color.White
+                                        )
+                                        Text(
+                                            text = ally.role.uppercase(),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = templateVisual.tertiaryGlow
+                                        )
+                                    }
+                                    Text(
+                                        text = ally.trainingSpecialty,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color.White.copy(alpha = 0.84f)
+                                    )
+                                    Text(
+                                        text = "Signature Drill: ${ally.signatureMove}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = templateVisual.stageGridColor
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

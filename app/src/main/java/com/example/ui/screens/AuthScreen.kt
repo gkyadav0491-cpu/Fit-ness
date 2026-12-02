@@ -74,7 +74,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.example.R
+import com.example.data.AuthSessionStore
 import com.example.data.PendingSignUpDraft
+import com.example.data.PersistedAuthSession
 import com.example.data.SignUpPreferencesDraft
 import com.example.data.onGoogleSignInClicked
 import com.example.i18n.LocalStrings
@@ -161,6 +163,19 @@ fun AuthScreen(
             } else {
                 PendingSignUpDraft.clear()
             }
+            val existing = AuthSessionStore.loadSession(context)
+            AuthSessionStore.saveSession(
+                context = context,
+                session = PersistedAuthSession(
+                    uid = "local_athlete",
+                    displayName = trimmedAlias.ifBlank { existing?.displayName ?: "Athlete" },
+                    avatarKey = existing?.avatarKey ?: "kuro",
+                    activeTemplateId = existing?.activeTemplateId ?: "jinwoo_protocol",
+                    totalXp = existing?.totalXp ?: 0,
+                    onboardingCompleted = !isSignUp && (existing?.onboardingCompleted == true),
+                    isStandaloneSession = true
+                )
+            )
             onAuthSuccess()
         } else if (manager == null) {
             errorMessage = "Google Sign-In services are unavailable on this device right now. Please try again later."
