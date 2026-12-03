@@ -38,6 +38,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.ExpandLess
@@ -61,6 +62,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -71,6 +73,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
@@ -1297,26 +1300,30 @@ private fun EditorialTemplateRailCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val cardShape = RoundedCornerShape(18.dp)
     Surface(
-        modifier = modifier.clickable(onClick = onClick),
-        shape = RectangleShape,
+        modifier = modifier
+            .clip(cardShape)
+            .clickable(onClick = onClick),
+        shape = cardShape,
         color = NexusOffWhite,
-        border = BorderStroke(1.5.dp, NexusInk)
+        border = BorderStroke(1.5.dp, template.accentColor.copy(alpha = 0.65f))
     ) {
         Column {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(3f / 4f)
+                    .aspectRatio(2f / 3f)
                     .background(NexusInk)
             ) {
                 TemplateCoverArtwork(
                     template = template,
                     compact = false,
+                    contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
             }
-            HorizontalDivider(thickness = 1.5.dp, color = NexusInk)
+            HorizontalDivider(thickness = 1.5.dp, color = template.accentColor.copy(alpha = 0.35f))
             Column(modifier = Modifier.padding(14.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1330,9 +1337,9 @@ private fun EditorialTemplateRailCard(
                     text = template.name.uppercase(),
                     style = TextStyle(
                         fontFamily = AntonFontFamily,
-                        fontSize = 22.sp,
+                        fontSize = 20.sp,
                         lineHeight = 22.sp,
-                        letterSpacing = (-0.4).sp
+                        letterSpacing = (-0.3).sp
                     ),
                     color = NexusInk,
                     maxLines = 2
@@ -1341,7 +1348,7 @@ private fun EditorialTemplateRailCard(
                 Text(
                     text = template.inspiration.uppercase(),
                     style = EditorialMonoStyle,
-                    color = MutedInk56,
+                    color = template.accentColor,
                     maxLines = 1
                 )
             }

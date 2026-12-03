@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -168,6 +169,7 @@ private fun RealTemplatesLibraryTab(
     onOpenPairedDiet: (String) -> Unit,
     onNavigateToRoutines: () -> Unit
 ) {
+    val profile by viewModel.profile.collectAsState()
     var selectedFilter by remember { mutableStateOf("All") }
     var searchQuery by remember { mutableStateOf("") }
 
@@ -258,7 +260,7 @@ private fun RealTemplatesLibraryTab(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Search franchises or heroes (Solo Leveling, Gojo, Luffy, Goku, Levi, Asta...)") },
+                placeholder = { Text("Search franchises or heroes (Solo Leveling, Gojo, Luffy, Goku, Eren, Okarun...)") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search templates") },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
@@ -311,9 +313,12 @@ private fun RealTemplatesLibraryTab(
             }
         } else {
             items(visibleTemplates, key = { it.id }) { tpl ->
+                val isWorldActive = profile.activeTemplateId.equals(tpl.id, ignoreCase = true)
                 RealStudioTemplateCard(
                     template = tpl,
+                    isActive = isWorldActive,
                     onOpenDetail = { onOpenTemplateDetail(tpl.id) },
+                    onActivateWorld = { viewModel.activateAnimeProtocol(tpl) },
                     onQuickAdoptRoutine = { viewModel.adoptAnimeTemplateRoutine(tpl, "Beginner") },
                     onOpen3DForm = {
                         val ex = Exercise3DCatalog.recommendedForTemplate(tpl)
@@ -334,183 +339,250 @@ private fun RealTemplatesLibraryTab(
 @Composable
 private fun RealStudioTemplateCard(
     template: AnimeWorkoutTemplate,
+    isActive: Boolean = false,
     onOpenDetail: () -> Unit,
+    onActivateWorld: () -> Unit = {},
     onQuickAdoptRoutine: () -> Unit,
     onOpen3DForm: () -> Unit,
     onOpenPairedDiet: () -> Unit
 ) {
-    val recommended3d = remember(template.id) { Exercise3DCatalog.recommendedForTemplate(template) }
+    val worldTheme = remember(template.id) { templateVisualThemeFor(template.id) }
+    val cardShape = RoundedCornerShape(22.dp)
 
-    NexusCard(
-        variant = NexusCardVariant.Default,
-        accentColor = template.accentColor,
-        shape = RectangleShape,
-        contentPadding = PaddingValues(0.dp),
-        onClick = onOpenDetail,
-        testTag = "anime_template_card_${template.id}"
+    Box(
+        modifier = Modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center
     ) {
-        // Full-bleed photographic studio hero banner with crisp editorial overlay
-        Box(
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(182.dp)
-                .background(NexusInk)
-        ) {
-            TemplateCoverArtwork(
-                template = template,
-                compact = false,
-                modifier = Modifier.fillMaxSize()
+                .widthIn(max = 520.dp)
+                .clip(cardShape)
+                .clickable(onClick = onOpenDetail)
+                .testTag("anime_template_card_${template.id}"),
+            shape = cardShape,
+            color = MaterialTheme.colorScheme.surface,
+            shadowElevation = if (isActive) 6.dp else 2.dp,
+            border = BorderStroke(
+                width = if (isActive) 2.2.dp else 1.25.dp,
+                color = if (isActive) worldTheme.accent else worldTheme.accent.copy(alpha = 0.35f)
             )
-            // Functional contrast scrim for crisp editorial typography
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                NexusInk.copy(alpha = 0.25f),
-                                Color.Transparent,
-                                NexusInk.copy(alpha = 0.90f)
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                // Unobstructed 2:3 FIT NESS Anime Poster Showcase (zero scrim/text blocking artwork)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(2f / 3f)
+                        .background(worldTheme.stageDarkBg)
+                ) {
+                    TemplateCoverArtwork(
+                        template = template,
+                        compact = false,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+
+                // Luminous per-franchise accent bar
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.5.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(
+                                    worldTheme.accent,
+                                    worldTheme.secondaryAccent,
+                                    worldTheme.tertiaryGlow
+                                )
                             )
                         )
-                    )
-            )
+                )
 
-            // Top badge row
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.TopStart)
-                    .padding(10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(
-                    shape = RectangleShape,
-                    color = NexusInk.copy(alpha = 0.86f),
-                    border = BorderStroke(1.dp, template.accentColor)
+                // Crisp Light-Theme Franchise Studio Info Dock
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    NexusTypography.MonoLabel(
-                        text = template.focusTag.uppercase(),
-                        color = NexusOffWhite,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
+                    // World code, Focus badge, Active badge & XP Mark
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = worldTheme.containerTint,
+                                border = BorderStroke(1.dp, worldTheme.accent.copy(alpha = 0.45f))
+                            ) {
+                                NexusTypography.MonoLabel(
+                                    text = template.lotCode,
+                                    color = worldTheme.accent,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant
+                            ) {
+                                NexusTypography.MonoLabel(
+                                    text = template.focusTag.uppercase(),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                            if (isActive) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = worldTheme.accent
+                                ) {
+                                    NexusTypography.MonoLabel(
+                                        text = "ACTIVE",
+                                        color = NexusOffWhite,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = NexusHotRed.copy(alpha = 0.12f),
+                            border = BorderStroke(1.dp, NexusHotRed.copy(alpha = 0.35f))
+                        ) {
+                            NexusTypography.MonoLabel(
+                                text = template.xpMark,
+                                color = NexusHotRed,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+
+                    // Franchise Lockup + Tagline
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            text = "${template.franchiseName.ifBlank { worldTheme.franchiseName }} • ${template.heroCharacterName.ifBlank { worldTheme.heroName }}",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = worldTheme.accent,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = template.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        NexusTypography.Body(
+                            text = template.tagline,
+                            small = true,
+                            maxLines = 2
+                        )
+                    }
+
+                    // Structured 4-Column Metric Pill Strip
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = worldTheme.containerTint.copy(alpha = 0.42f),
+                        border = BorderStroke(1.dp, worldTheme.accent.copy(alpha = 0.18f))
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            MetricCell(label = "SESSION", value = "${template.avgDurationMin} MIN")
+                            MetricCell(label = "WEEKLY", value = "${template.weeklyDays} DAYS")
+                            MetricCell(label = "3D STAGE", value = worldTheme.franchiseName.substringBefore(" "))
+                            MetricCell(
+                                label = "ALLIES",
+                                value = "${template.relatedCharacters.size} HEROES",
+                                highlight = true
+                            )
+                        }
+                    }
+
+                    // Quick preview of first two real drills
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        template.beginnerScaling.take(2).forEach { move ->
+                            Text(
+                                text = "• $move",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    // Ergonomic 2-Row Rounded Action Dock (48dp touch height, zero text clipping)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            NexusButton(
+                                text = if (isActive) "Active World" else "Activate World",
+                                onClick = onActivateWorld,
+                                variant = if (isActive) NexusButtonVariant.Secondary else NexusButtonVariant.Primary,
+                                size = NexusButtonSize.Compact,
+                                leadingIcon = if (isActive) Icons.Default.CheckCircle else Icons.Default.AutoAwesome,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f),
+                                testTag = "activate_template_${template.id}"
+                            )
+                            NexusButton(
+                                text = "Save Routine",
+                                onClick = onQuickAdoptRoutine,
+                                variant = NexusButtonVariant.Outlined,
+                                size = NexusButtonSize.Compact,
+                                leadingIcon = Icons.Default.BookmarkAdd,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f),
+                                testTag = "adopt_template_${template.id}"
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            NexusButton(
+                                text = "3D Form",
+                                onClick = onOpen3DForm,
+                                variant = NexusButtonVariant.Secondary,
+                                size = NexusButtonSize.Compact,
+                                leadingIcon = Icons.Default.ViewInAr,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f),
+                                testTag = "open_3d_for_${template.id}"
+                            )
+                            NexusButton(
+                                text = "Paired Diet",
+                                onClick = onOpenPairedDiet,
+                                variant = NexusButtonVariant.Outlined,
+                                size = NexusButtonSize.Compact,
+                                leadingIcon = Icons.Default.Restaurant,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f),
+                                testTag = "open_diet_for_${template.id}"
+                            )
+                        }
+                    }
                 }
-                Surface(
-                    shape = RectangleShape,
-                    color = NexusHotRed
-                ) {
-                    NexusTypography.MonoLabel(
-                        text = template.xpMark,
-                        color = NexusOffWhite,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
             }
-
-            // Bottom editorial lockup directly on studio photo
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.BottomStart)
-                    .padding(horizontal = 14.dp, vertical = 12.dp)
-            ) {
-                NexusTypography.MonoLabel(
-                    text = template.inspiration,
-                    color = NexusGold
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = template.name.uppercase(),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Black,
-                    color = NexusOffWhite,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-
-        // Real Structured Metric Strip (Duration • Rhythm • 3D World • Allies)
-        val worldTheme = remember(template.id) { templateVisualThemeFor(template.id) }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(worldTheme.containerTint.copy(alpha = 0.45f))
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            MetricCell(label = "SESSION", value = "${template.avgDurationMin} MIN")
-            MetricCell(label = "WEEKLY", value = "${template.weeklyDays} DAYS")
-            MetricCell(label = "3D STAGE", value = worldTheme.franchiseName.substringBefore(" "))
-            MetricCell(
-                label = "ALLIES",
-                value = "${template.relatedCharacters.size} HEROES",
-                highlight = true
-            )
-        }
-
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
-
-        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-            NexusTypography.Body(
-                text = template.tagline,
-                small = true,
-                maxLines = 2
-            )
-            Spacer(Modifier.height(6.dp))
-            // Quick preview of first two real exercises
-            template.beginnerScaling.take(2).forEach { move ->
-                Text(
-                    text = "• $move",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f))
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            NexusButton(
-                text = "Save",
-                onClick = onQuickAdoptRoutine,
-                variant = NexusButtonVariant.Primary,
-                size = NexusButtonSize.Compact,
-                leadingIcon = Icons.Default.BookmarkAdd,
-                shape = RectangleShape,
-                modifier = Modifier.weight(1f),
-                testTag = "adopt_template_${template.id}"
-            )
-            NexusButton(
-                text = "3D Form",
-                onClick = onOpen3DForm,
-                variant = NexusButtonVariant.Secondary,
-                size = NexusButtonSize.Compact,
-                leadingIcon = Icons.Default.ViewInAr,
-                shape = RectangleShape,
-                modifier = Modifier.weight(1f),
-                testTag = "open_3d_for_${template.id}"
-            )
-            NexusButton(
-                text = "Diet",
-                onClick = onOpenPairedDiet,
-                variant = NexusButtonVariant.Outlined,
-                size = NexusButtonSize.Compact,
-                leadingIcon = Icons.Default.Restaurant,
-                shape = RectangleShape,
-                modifier = Modifier.weight(0.85f),
-                testTag = "open_diet_for_${template.id}"
-            )
         }
     }
 }
@@ -643,88 +715,75 @@ fun TemplateDetailScreen(
             }
         }
 
-        // Studio Cover / Full Portrait Anime Poster Header
+        // Full Unobstructed 2:3 FIT NESS Anime Poster Showcase Header
         item {
-            val coverModifier = if (template.id in AnimePosterTemplatesCatalog.ids) {
-                Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(3f / 4f)
-                    .clickable { showFullPosterDialog = true }
-            } else {
-                Modifier
-                    .fillMaxWidth()
-                    .height(260.dp)
-                    .then(if (isDedicatedPoster) Modifier.clickable { showFullPosterDialog = true } else Modifier)
-            }
-            Surface(
-                modifier = coverModifier,
-                shape = RectangleShape,
-                border = BorderStroke(1.5.dp, NexusInk),
-                color = NexusInk
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Box(modifier = Modifier.fillMaxSize()) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 440.dp)
+                        .aspectRatio(2f / 3f)
+                        .clip(RoundedCornerShape(22.dp))
+                        .then(if (isDedicatedPoster) Modifier.clickable { showFullPosterDialog = true } else Modifier),
+                    shape = RoundedCornerShape(22.dp),
+                    shadowElevation = 6.dp,
+                    border = BorderStroke(2.dp, templateVisual.accent),
+                    color = templateVisual.stageDarkBg
+                ) {
                     TemplateCoverArtwork(
                         template = template,
                         compact = false,
-                        contentScale = if (template.id in AnimePosterTemplatesCatalog.ids) ContentScale.Fit else ContentScale.Crop,
+                        contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
-                    if (template.id !in AnimePosterTemplatesCatalog.ids) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(
-                                    Brush.verticalGradient(
-                                        colors = listOf(Color.Transparent, NexusInk.copy(alpha = 0.88f))
-                                    )
-                                )
-                        )
-                        Column(
-                            modifier = Modifier
-                                .align(Alignment.BottomStart)
-                                .fillMaxWidth()
-                                .padding(14.dp)
-                        ) {
-                            NexusTypography.MonoLabel(text = template.inspiration, color = NexusGold)
-                            Spacer(Modifier.height(4.dp))
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Surface(
-                                    shape = RectangleShape,
-                                    color = NexusInk.copy(alpha = 0.85f),
-                                    border = BorderStroke(1.dp, NexusOffWhite.copy(alpha = 0.35f))
-                                ) {
-                                    NexusTypography.MonoLabel(
-                                        text = "${template.weeklyDays} DAYS/WK • ${template.avgDurationMin} MIN",
-                                        color = NexusOffWhite,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                    )
-                                }
-                                Surface(shape = RectangleShape, color = NexusHotRed) {
-                                    NexusTypography.MonoLabel(
-                                        text = template.xpMark,
-                                        color = NexusOffWhite,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        Surface(
-                            shape = RectangleShape,
-                            color = NexusInk.copy(alpha = 0.82f),
-                            border = BorderStroke(1.dp, NexusGold),
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(10.dp)
-                        ) {
+                }
+
+                // Clean Poster Meta & Expand Strip BELOW the poster (zero artwork obstruction)
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 440.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    color = templateVisual.containerTint.copy(alpha = 0.55f),
+                    border = BorderStroke(1.dp, templateVisual.accent.copy(alpha = 0.35f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             NexusTypography.MonoLabel(
-                                text = "TAP TO EXPAND POSTER",
-                                color = NexusGold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                text = "${template.lotCode} • ${template.weeklyDays} DAYS/WK • ${template.avgDurationMin} MIN",
+                                color = templateVisual.accent
                             )
+                            Text(
+                                text = "${template.xpMark} • ${template.difficultyLabel}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        if (isDedicatedPoster) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = templateVisual.accent,
+                                modifier = Modifier
+                                    .clickable { showFullPosterDialog = true }
+                                    .testTag("expand_full_poster_btn")
+                            ) {
+                                NexusTypography.MonoLabel(
+                                    text = "FULL POSTER",
+                                    color = NexusOffWhite,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
                         }
                     }
                 }

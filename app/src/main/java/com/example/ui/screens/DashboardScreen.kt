@@ -143,13 +143,9 @@ fun DashboardScreen(
     val todayKey = remember { viewModel.todayDateKey() }
     val todayQuests = remember(tasks, todayKey) { DailyQuestParser.filterTodayQuests(tasks, todayKey) }
     val questBoardSummary = remember(todayQuests) { DailyQuestParser.summarizeBoard(todayQuests) }
-    val orderedTemplates = remember {
+    val orderedTemplates = remember(profile.activeTemplateId) {
         AnimeTemplateCatalog.templates.sortedByDescending {
-            when {
-                it.id in com.example.data.AnimePosterTemplatesCatalog.ids -> 2
-                it.isHeroineSpotlight -> 1
-                else -> 0
-            }
+            if (it.id.equals(profile.activeTemplateId, ignoreCase = true)) 1 else 0
         }
     }
 
@@ -830,11 +826,11 @@ fun DashboardScreen(
             }
         }
 
-        // 4B. Featured Real & Anime Templates + Diet Plans
+        // 4B. Featured 20 Anime Franchise Worlds + Diet Plans
         item {
             EditorialSectionHeader(
-                eyebrow = "${AnimeTemplateCatalog.templates.size} PROGRAMS • ANIME POSTERS • DIET",
-                title = "${AnimeTemplateCatalog.templates.size} ANIME & REAL TEMPLATES",
+                eyebrow = "${AnimeTemplateCatalog.templates.size} ANIME WORLDS • FIT NESS POSTERS • DIET",
+                title = "${AnimeTemplateCatalog.templates.size} ANIME TRAINING WORLDS",
                 action = {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         TextButton(onClick = onOpenDietHub, modifier = Modifier.testTag("dashboard_open_diet_btn")) {
@@ -849,35 +845,44 @@ fun DashboardScreen(
             Spacer(Modifier.height(8.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(orderedTemplates, key = { it.id }) { tpl ->
+                    val isWorldActive = tpl.id.equals(profile.activeTemplateId, ignoreCase = true)
+                    val cardShape = RoundedCornerShape(18.dp)
                     Card(
                         modifier = Modifier
-                            .width(156.dp)
+                            .width(164.dp)
+                            .clip(cardShape)
                             .clickable { onOpenTemplateDetail(tpl.id) }
                             .testTag("dashboard_tpl_${tpl.id}"),
-                        shape = RectangleShape,
+                        shape = cardShape,
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                        border = BorderStroke(
+                            width = if (isWorldActive) 2.dp else 1.25.dp,
+                            color = if (isWorldActive) tpl.accentColor else tpl.accentColor.copy(alpha = 0.42f)
+                        )
                     ) {
                         Column {
                             TemplateCoverArtwork(
                                 template = tpl,
-                                compact = true,
+                                compact = false,
+                                contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .aspectRatio(3f / 4f)
+                                    .aspectRatio(2f / 3f)
                             )
                             Column(modifier = Modifier.padding(10.dp)) {
                                 Text(
-                                    text = tpl.inspiration,
+                                    text = if (isWorldActive) "ACTIVE • ${tpl.franchiseName}" else tpl.franchiseName.ifBlank { tpl.inspiration },
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = NexusHotRed,
+                                    fontWeight = FontWeight.Bold,
+                                    color = tpl.accentColor,
                                     maxLines = 1
                                 )
                                 Spacer(Modifier.height(2.dp))
                                 Text(
                                     text = tpl.name,
                                     style = MaterialTheme.typography.titleSmall,
-                                    maxLines = 2
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
                                 )
                             }
                         }

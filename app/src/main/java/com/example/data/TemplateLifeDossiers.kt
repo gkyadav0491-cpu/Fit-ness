@@ -351,11 +351,40 @@ object TemplateLifeDossierCatalog {
                 "Zero-Comparison Hour" to "Avoid social media comparison for the evening and enjoy real life.",
                 "Simple Home Fuel" to "Enjoy 3 honest, balanced meals and 8 glasses of water today."
             )
+        ),
+        "anime_dandadan_okarun" to TemplateLifeDossier(
+            archetypeTitle = "Turbo-Possessed Velocity • Relentless Heart",
+            dossierLabel = "LIFE STORY & DAILY RHYTHM",
+            signatureQuote = "Even if you start shy and out of breath, going all-out one honest sprint at a time transforms everything.",
+            originSummary = "Ken 'Okarun' Takakura began as a quiet student who couldn't run a lap without gasping—yet by committing to full-body push-ups, squats, and all-out sprint intervals alongside Momo Ayase and Turbo Granny, he forged blistering speed, core resilience, and fearless loyalty.",
+            chapters = listOf(
+                LifeStoryChapter("CHAPTER 01 // FIRST SPRINT", "Training the Vessel From Scratch", "Raw spirit power means nothing without conditioning your muscles, lungs, and joints to handle the speed."),
+                LifeStoryChapter("CHAPTER 02 // ALL-OUT TEMPO", "Mastering Explosive Cadence", "Short, sharp all-out intervals paired with steady breath control unlock lightning agility without burnout."),
+                LifeStoryChapter("CHAPTER 03 // TEAM SPIRIT", "Showing Up for Your Allies", "Consistency becomes effortless when you train with energy, humor, and people who push you forward.")
+            ),
+            dailyTimeline = listOf(
+                DailyLifeBeat("06:30 AM", "Dynamic Ankle & Hip Speed Warm-Up", "Prep calves, knees, and hips for elastic stride power."),
+                DailyLifeBeat("12:30 PM", "Posture Reset & Focused Study Sprint", "Channel curiosity into 30 minutes of deep focus."),
+                DailyLifeBeat("17:15 PM", "Turbo Sprint Intervals & Calisthenics", "Crisp high-knees, squats, push-ups, and core bracing."),
+                DailyLifeBeat("21:30 PM", "Spirit Shrine Cool-Down & Deep Sleep", "Recover tendons and nervous system for tomorrow's burst.")
+            ),
+            lifeLessons = listOf(
+                "You don't need to start athletic—consistent conditioning builds real speed.",
+                "Pair short high-intensity bursts with calm recovery breaths.",
+                "Stay curious, humble, and loyal to the friends cheering you on."
+            ),
+            lifeHabits = listOf(
+                "Okarun All-Out Conditioning" to "Complete 3 crisp rounds of high-knees, squats, and push-ups with clean form.",
+                "Curiosity Deep-Dive" to "Spend 20 distraction-free minutes learning something fascinating today.",
+                "Tendon & Ankle Care" to "Finish every speed session with 5 minutes of calf and hip stretching."
+            )
         )
     )
 
-    fun forTemplate(templateId: String): TemplateLifeDossier =
-        byTemplateId[templateId]
-            ?: AnimePosterTemplatesCatalog.dossierOrNull(templateId)
+    fun forTemplate(templateId: String): TemplateLifeDossier {
+        val canonical = if (templateId == "anime_mob_psychic") "anime_dandadan_okarun" else templateId
+        return byTemplateId[canonical]
+            ?: AnimePosterTemplatesCatalog.dossierOrNull(canonical)
             ?: byTemplateId.getValue("mikasa_resolve")
+    }
 }

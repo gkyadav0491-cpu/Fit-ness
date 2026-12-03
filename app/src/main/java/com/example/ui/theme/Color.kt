@@ -303,24 +303,24 @@ fun templateVisualThemeFor(templateId: String): TemplateVisualTheme {
                 environment3DStyle = Environment3DStyle.WISTERIA_MIST_PEAK
             )
 
-        // 7. Attack on Titan — Levi Ackerman (Scout forest emerald & steel slate)
-        key.contains("levi") || key.contains("mikasa") || key.contains("scout") || key.contains("yor") ->
+        // 7. Attack on Titan — Eren Yeager (Founding Titan crimson-steel & scout emerald)
+        key.contains("levi") || key.contains("eren") || key.contains("mikasa") || key.contains("scout") || key.contains("yor") ->
             TemplateVisualTheme(
                 templateId = templateId,
-                accent = Color(0xFF15803D),
-                secondaryAccent = Color(0xFF475569),
-                containerTint = Color(0xFFDCFCE7),
-                rankTitlePrefix = "Scout Captain",
+                accent = Color(0xFFB91C1C),
+                secondaryAccent = Color(0xFF15803D),
+                containerTint = Color(0xFFFEE2E2),
+                rankTitlePrefix = "Founding Scout",
                 auraName = "Omni-Directional Gale",
                 auraStyle = LevelUpAuraStyle.SCOUT_BLADE_WIND,
                 franchiseName = "Attack on Titan",
-                heroName = "Levi Ackerman",
+                heroName = "Eren Yeager",
                 worldTitle = "Survey Corps Wall Skyline",
                 missionLabel = "Scout Regiment Drill",
-                stageDarkBg = Color(0xFF0A140F),
-                stageMidBg = Color(0xFF1A2E22),
-                stageGridColor = Color(0xFF4ADE80),
-                tertiaryGlow = Color(0xFF94A3B8),
+                stageDarkBg = Color(0xFF14090A),
+                stageMidBg = Color(0xFF2E1215),
+                stageGridColor = Color(0xFFEF4444),
+                tertiaryGlow = Color(0xFF4ADE80),
                 environment3DStyle = Environment3DStyle.SCOUT_WALL_SKYLINE
             )
 
@@ -576,24 +576,24 @@ fun templateVisualThemeFor(templateId: String): TemplateVisualTheme {
                 environment3DStyle = Environment3DStyle.BOAR_HAT_HIGHLANDS
             )
 
-        // 20. Mob Psycho 100 — Shigeo Kageyama (Iridescent psychic magenta/indigo/cyan 100% surge)
-        key.contains("mob") || key.contains("shigeo") || key.contains("psychic") ->
+        // 16. Dandadan — Okarun (Turbo-Possessed crimson-magenta & psychic violet surge; keeps legacy Mob alias)
+        key.contains("dandadan") || key.contains("okarun") || key.contains("turbo") || key.contains("mob") || key.contains("shigeo") || key.contains("psychic") ->
             TemplateVisualTheme(
                 templateId = templateId,
-                accent = Color(0xFF6366F1),
-                secondaryAccent = Color(0xFFEC4899),
-                containerTint = Color(0xFFE0E7FF),
-                rankTitlePrefix = "Body Improvement",
-                auraName = "100% Psychic Aura",
+                accent = Color(0xFFD946EF),
+                secondaryAccent = Color(0xFFEF4444),
+                containerTint = Color(0xFFFAE8FF),
+                rankTitlePrefix = "Turbo-Possessed",
+                auraName = "Turbo Spirit Surge",
                 auraStyle = LevelUpAuraStyle.PSYCHIC_DISTORTION,
-                franchiseName = "Mob Psycho 100",
-                heroName = "Shigeo Kageyama",
-                worldTitle = "100% Psychic Cityscape",
-                missionLabel = "Body Improvement Club",
-                stageDarkBg = Color(0xFF0E0921),
-                stageMidBg = Color(0xFF24144D),
-                stageGridColor = Color(0xFF818CF8),
-                tertiaryGlow = Color(0xFFF472B6),
+                franchiseName = "Dandadan",
+                heroName = "Okarun",
+                worldTitle = "Turbo Spirit Torii Shrine",
+                missionLabel = "All-Out Sprint Trial",
+                stageDarkBg = Color(0xFF160821),
+                stageMidBg = Color(0xFF34104A),
+                stageGridColor = Color(0xFFE879F9),
+                tertiaryGlow = Color(0xFFF43F5E),
                 environment3DStyle = Environment3DStyle.PSYCHIC_DISTORTION_CITY
             )
 

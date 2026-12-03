@@ -101,6 +101,8 @@ class NexusLogicTest {
         assertEquals(20, templates.size)
         assertEquals(20, templates.map { it.id }.toSet().size)
         assertEquals(20, templates.map { it.franchiseName }.toSet().size)
+        assertTrue("Every one of the 20 worlds must have a real FIT NESS poster drawable", templates.all { it.posterRes != 0 })
+        assertEquals("Every one of the 20 worlds must have its own distinct poster drawable", 20, templates.map { it.posterRes }.toSet().size)
         assertEquals(6, com.example.data.PlayerAvatarCatalog.avatars.size)
 
         val jinwoo = com.example.data.AnimeTemplateCatalog.byId("jinwoo_protocol")
@@ -108,8 +110,9 @@ class NexusLogicTest {
         val saitama = com.example.data.AnimeTemplateCatalog.byId("hero_steady")
         val goku = com.example.data.AnimeTemplateCatalog.byId("anime_goku_ki")
         val naruto = com.example.data.AnimeTemplateCatalog.byId("anime_naruto_chakra")
+        val aot = com.example.data.AnimeTemplateCatalog.byId("anime_levi_scout")
         val luffy = com.example.data.AnimeTemplateCatalog.byId("anime_luffy_pirate")
-        val mob = com.example.data.AnimeTemplateCatalog.byId("anime_mob_psychic")
+        val dandadan = com.example.data.AnimeTemplateCatalog.byId("anime_dandadan_okarun")
 
         assertEquals("Solo Leveling", jinwoo.franchiseName)
         assertEquals("Sung Jin-Woo", jinwoo.heroCharacterName)
@@ -119,12 +122,16 @@ class NexusLogicTest {
         assertEquals("One Punch Man", saitama.franchiseName)
         assertEquals("Dragon Ball", goku.franchiseName)
         assertEquals("Naruto", naruto.franchiseName)
+        assertEquals("Attack on Titan", aot.franchiseName)
+        assertEquals("Eren Yeager", aot.heroCharacterName)
         assertEquals("One Piece", luffy.franchiseName)
-        assertEquals("Mob Psycho 100", mob.franchiseName)
+        assertEquals("Dandadan", dandadan.franchiseName)
+        assertEquals("Okarun", dandadan.heroCharacterName)
 
         // Legacy template IDs gracefully resolve to their franchise world without losing user data
         assertEquals("jinwoo_protocol", com.example.data.AnimeTemplateCatalog.byId("anime_ashborn_monarch").id)
         assertEquals("limitless_balance", com.example.data.AnimeTemplateCatalog.byId("toji_restriction").id)
+        assertEquals("anime_dandadan_okarun", com.example.data.AnimeTemplateCatalog.byId("anime_mob_psychic").id)
 
         val valid3dIds = com.example.data.Exercise3DCatalog.exercises.map { it.id }.toSet()
         templates.forEach { tpl ->

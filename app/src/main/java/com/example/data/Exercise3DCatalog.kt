@@ -1028,6 +1028,7 @@ object Exercise3DCatalog {
             id.contains("denji") || id.contains("chainsaw") -> byId("burpees")
             id.contains("senku") || id.contains("science") -> byId("chair_breath_yoga")
             id.contains("meliodas") || id.contains("wrath") -> byId("pushups")
+            id.contains("dandadan") || id.contains("okarun") -> byId("high_knees")
             id.contains("mob") || id.contains("psychic") -> byId("star_step")
             tag.contains("yoga") || tag.contains("sleep") -> byId("yoga_cobra_dog")
             tag.contains("agility") || tag.contains("martial") -> byId("mountain_climbers")

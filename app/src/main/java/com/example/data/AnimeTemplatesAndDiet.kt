@@ -101,7 +101,7 @@ object AnimeTemplateCatalog {
             xpMark = "+70 XP / DAY",
             weeklyDays = 5,
             avgDurationMin = 22,
-            posterRes = R.drawable.img_world_solo_leveling_1796206970927,
+            posterRes = R.drawable.img_tpl_01_solo_leveling,
             accentColor = Color(0xFF7C3AED),
             beginnerScaling = listOf(
                 "Incline or Wall Push-Ups: 2 sets x 10 reps",
@@ -134,9 +134,9 @@ object AnimeTemplateCatalog {
             franchiseName = "Solo Leveling",
             heroCharacterName = "Sung Jin-Woo",
             relatedCharacters = listOf(
-                RelatedAnimeCharacter("Igris the Bloodred", "Shadow Marshal", "Posture & Sword-Core Stability", "Crimson Guard Plank Hold"),
-                RelatedAnimeCharacter("Beru", "Ant King General", "Explosive Agility & Speed Bursts", "Shadow Dash Mountain Climbers"),
-                RelatedAnimeCharacter("Cha Hae-In", "S-Rank Sword Dancer", "Graceful Footwork & Single-Leg Balance", "Dancer Split-Squat Flow")
+                RelatedAnimeCharacter("Beru", "Shadow Marshal", "Explosive Agility & Speed Bursts", "Shadow Dash Mountain Climbers"),
+                RelatedAnimeCharacter("Igris", "Blood-Red Commander", "Posture & Sword-Core Stability", "Crimson Guard Plank Hold"),
+                RelatedAnimeCharacter("Bellion", "Grand Marshal", "Iron Compound Conditioning & Core Power", "Grand Marshal Tempo Circuit")
             )
         ),
 
@@ -153,7 +153,7 @@ object AnimeTemplateCatalog {
             xpMark = "+60 XP / DAY",
             weeklyDays = 5,
             avgDurationMin = 18,
-            posterRes = R.drawable.img_anime_gojo_limitless,
+            posterRes = R.drawable.img_tpl_02_jujutsu_kaisen,
             accentColor = Color(0xFF0284C7),
             beginnerScaling = listOf(
                 "Mountain Grounding & Posture Alignment: 4 min",
@@ -186,9 +186,9 @@ object AnimeTemplateCatalog {
             franchiseName = "Jujutsu Kaisen",
             heroCharacterName = "Satoru Gojo",
             relatedCharacters = listOf(
-                RelatedAnimeCharacter("Toji Fushiguro", "Heavenly Restriction", "Zero-Equipment Explosive Athleticism", "Zero-Curse Agility Circuit"),
-                RelatedAnimeCharacter("Maki Zenin", "Zen'in Vanguard", "Dojo Grip, Stance & Bodyweight Strength", "Zero-Limit Split Squats"),
-                RelatedAnimeCharacter("Yuji Itadori", "First-Year Brawler", "Sprint Speed & Kinetic Core Power", "Black Flash Squat Pulses")
+                RelatedAnimeCharacter("Yuji Itadori", "Sukuna's Vessel", "Sprint Speed & Kinetic Core Power", "Black Flash Squat Pulses"),
+                RelatedAnimeCharacter("Megumi Fushiguro", "Ten Shadows", "Tactical Balance, Agility & Stance Mobility", "Shadow Stance Split Squats"),
+                RelatedAnimeCharacter("Yuta Okkotsu", "Special Grade", "Relentless Endurance & Sword-Core Poise", "Boundless Tempo Conditioning")
             )
         ),
 
@@ -205,7 +205,7 @@ object AnimeTemplateCatalog {
             xpMark = "+55 XP / DAY",
             weeklyDays = 5,
             avgDurationMin = 18,
-            posterRes = R.drawable.img_anime_saitama_hero,
+            posterRes = R.drawable.img_tpl_03_one_punch_man,
             accentColor = Color(0xFFDC2626),
             beginnerScaling = listOf(
                 "Tier 10% Starter: 10 Wall or Incline Push-Ups",
@@ -239,8 +239,8 @@ object AnimeTemplateCatalog {
             heroCharacterName = "Saitama",
             relatedCharacters = listOf(
                 RelatedAnimeCharacter("Genos", "Demon Cyborg", "High-Tempo Interval & Shoulder Power", "Incinerate Pike Push-Ups"),
-                RelatedAnimeCharacter("Garou", "Martial Artist", "Fluid Counter-Stance Mobility & Core", "Flowing Water Shadow Drills"),
-                RelatedAnimeCharacter("Mumen Rider", "Class-C Heart", "Pure Endurance & Never-Quit Cycling/Walks", "Justice Cadence Stamina")
+                RelatedAnimeCharacter("Tatsumaki", "Tornado of Terror", "Elevated Core Tension & Calm Posture", "Telekinetic Hollow Holds"),
+                RelatedAnimeCharacter("Bang", "Silver Fang", "Fluid Martial Mobility & Balance Mastery", "Water Stream Stance Flow")
             )
         ),
 
@@ -257,7 +257,7 @@ object AnimeTemplateCatalog {
             xpMark = "+75 XP / DAY",
             weeklyDays = 5,
             avgDurationMin = 24,
-            posterRes = R.drawable.img_world_dragon_ball_1796206988517,
+            posterRes = R.drawable.img_tpl_04_dragon_ball,
             accentColor = Color(0xFFEA580C),
             beginnerScaling = listOf(
                 "Turtle School Warm-Up & Squat-to-Reach: 2 sets x 12",
@@ -309,7 +309,7 @@ object AnimeTemplateCatalog {
             xpMark = "+65 XP / DAY",
             weeklyDays = 5,
             avgDurationMin = 20,
-            posterRes = R.drawable.img_world_naruto_1796206971310,
+            posterRes = R.drawable.img_tpl_05_naruto,
             accentColor = Color(0xFFF97316),
             beginnerScaling = listOf(
                 "Shinobi Footwork Step-Touch Drills: 3 rounds x 30 sec",
@@ -342,9 +342,9 @@ object AnimeTemplateCatalog {
             franchiseName = "Naruto",
             heroCharacterName = "Naruto Uzumaki",
             relatedCharacters = listOf(
-                RelatedAnimeCharacter("Rock Lee", "Taijutsu Specialist", "Pure Bodyweight Grit, Squats & Endurance", "Eight Gates Tempo Squats"),
-                RelatedAnimeCharacter("Sasuke Uchiha", "Shadow Shinobi", "Precision Speed, Sharp Footwork & Core Control", "Chidori Lateral Sprints"),
-                RelatedAnimeCharacter("Sakura Haruno", "Medical Vanguard", "Focused Strength, Chakra Control & Recovery", "Precision Ground-Drive Push-Ups")
+                RelatedAnimeCharacter("Sasuke Uchiha", "Shadow Hokage", "Precision Speed, Sharp Footwork & Core Control", "Chidori Lateral Sprints"),
+                RelatedAnimeCharacter("Kakashi Hatake", "Copy Ninja", "Versatile Mobility, Calm Timing & Conditioning", "Thousand-Form Agility Flow"),
+                RelatedAnimeCharacter("Kurama", "Nine-Tails", "Boundless Aerobic Stamina & Recovery Surge", "Tailed-Beast Endurance Run")
             )
         ),
 
@@ -361,7 +361,7 @@ object AnimeTemplateCatalog {
             xpMark = "+60 XP / DAY",
             weeklyDays = 5,
             avgDurationMin = 18,
-            posterRes = R.drawable.img_anime_tanjirou_water,
+            posterRes = R.drawable.img_tpl_06_demon_slayer,
             accentColor = Color(0xFF0D9488),
             beginnerScaling = listOf(
                 "Total Concentration Box Breathing (4-4-4-4): 4 min",
@@ -400,21 +400,21 @@ object AnimeTemplateCatalog {
             )
         ),
 
-        // 7. Attack on Titan — Levi Ackerman
+        // 7. Attack on Titan — Eren Yeager
         AnimeWorkoutTemplate(
             id = "anime_levi_scout",
             lotCode = "WORLD 07",
             name = "Survey Corps Core & Agility",
-            inspiration = "Attack on Titan • Levi Ackerman",
+            inspiration = "Attack on Titan • Eren Yeager",
             focusTag = "Agility",
-            tagline = "ODM-grade core bracing, clean upper-back pulling, crisp footwork & dawn discipline.",
-            summary = "Ascend the Survey Corps Wall Skyline: forge steel-core stabilization, clean pulling posture, agile lower-body control, and zero-clutter focus inspired by Captain Levi Ackerman.",
-            difficultyLabel = "Scout Captain • Core + Pulling",
+            tagline = "Founding Titan resolve, ODM-grade core bracing, clean pulling & dawn discipline.",
+            summary = "Ascend the Survey Corps Wall Skyline: forge steel-core stabilization, clean pulling posture, agile lower-body control, and relentless drive inspired by Eren Yeager and the Survey Corps.",
+            difficultyLabel = "Founding Titan • Core + Pulling",
             xpMark = "+70 XP / DAY",
             weeklyDays = 5,
             avgDurationMin = 22,
-            posterRes = R.drawable.img_world_aot_levi_1796206988544,
-            accentColor = Color(0xFF15803D),
+            posterRes = R.drawable.img_tpl_07_attack_on_titan,
+            accentColor = Color(0xFFB91C1C),
             beginnerScaling = listOf(
                 "ODM Core Bracing & Dead-Bug Control: 2 sets x 12",
                 "Inverted Table / Towel Rows & Incline Push-Ups: 2 sets x 10",
@@ -438,17 +438,17 @@ object AnimeTemplateCatalog {
                 TemplateDaySchedule("TUE", "Wall Skyline Cadence Run", "endurance", 20),
                 TemplateDaySchedule("WED", "Scout Hip & Shoulder Mobility", "yoga", 15),
                 TemplateDaySchedule("THU", "Lower-Body Balance & Footwork", "fitness", 22),
-                TemplateDaySchedule("FRI", "Captain Full-Body Conditioning", "fitness", 24),
+                TemplateDaySchedule("FRI", "Survey Corps Full Conditioning", "fitness", 24),
                 TemplateDaySchedule("SAT", "Calm Reset & Posture Unwind", "recovery", 15),
                 TemplateDaySchedule("SUN", "Protected Rest Day", "rest", 0, restDay = true)
             ),
             pairedDietId = "heroine_grace_fuel",
             franchiseName = "Attack on Titan",
-            heroCharacterName = "Levi Ackerman",
+            heroCharacterName = "Eren Yeager",
             relatedCharacters = listOf(
-                RelatedAnimeCharacter("Mikasa Ackerman", "Regiment Ace", "Dawn Discipline, Agile Footwork & Protective Stamina", "Crimson Scarf Split Squats"),
-                RelatedAnimeCharacter("Erwin Smith", "Commander", "Strategic Endurance & Unshakeable Posture", "Forward March Tempo Run"),
-                RelatedAnimeCharacter("Hange Zoe", "Squad Leader", "Curiosity-Driven Mobility & Active Recovery", "Kinetic Joint Reset Flow")
+                RelatedAnimeCharacter("Mikasa Ackerman", "Elite Soldier", "Dawn Discipline, Agile Footwork & Protective Stamina", "Crimson Scarf Split Squats"),
+                RelatedAnimeCharacter("Levi Ackerman", "Humanity's Strongest", "Surgical Core Control, Pulling & Zero-Clutter Grit", "ODM Spinning Pull Circuit"),
+                RelatedAnimeCharacter("Armin Arlert", "Colossal Titan", "Strategic Pacing, Endurance & Recovery Planning", "Tactical Endurance March")
             )
         ),
 
@@ -465,7 +465,7 @@ object AnimeTemplateCatalog {
             xpMark = "+70 XP / DAY",
             weeklyDays = 5,
             avgDurationMin = 22,
-            posterRes = R.drawable.img_anime_ichigo_reaper,
+            posterRes = R.drawable.img_tpl_08_bleach,
             accentColor = Color(0xFFE11D48),
             beginnerScaling = listOf(
                 "Sword-Stance Squat & Posture Openers: 2 sets x 12",
@@ -499,8 +499,8 @@ object AnimeTemplateCatalog {
             heroCharacterName = "Ichigo Kurosaki",
             relatedCharacters = listOf(
                 RelatedAnimeCharacter("Rukia Kuchiki", "Frost Tactician", "Crisp Form Control, Balance & Calm Breath", "Glacier Posture Flow"),
-                RelatedAnimeCharacter("Kenpachi Zaraki", "Division 11 Captain", "Raw Compound Strength & Iron Endurance", "Heavy Tempo Squat Sets"),
-                RelatedAnimeCharacter("Yoruichi Shihouin", "Flash Goddess", "Lightning Agility & Cat-Like Hip Mobility", "Flash-Step Footwork Ladder")
+                RelatedAnimeCharacter("Byakuya Kuchiki", "Division 6 Captain", "Elegant Precision, Poise & Flash-Step Agility", "Senbonzakura Stance Control"),
+                RelatedAnimeCharacter("Kenpachi Zaraki", "Division 11 Captain", "Raw Compound Strength & Iron Endurance", "Heavy Tempo Squat Sets")
             )
         ),
 
@@ -517,7 +517,7 @@ object AnimeTemplateCatalog {
             xpMark = "+65 XP / DAY",
             weeklyDays = 5,
             avgDurationMin = 20,
-            posterRes = R.drawable.img_world_one_piece_1796206969939,
+            posterRes = R.drawable.img_tpl_09_one_piece,
             accentColor = Color(0xFF0284C7),
             beginnerScaling = listOf(
                 "Elastic Full-Joint Mobility Circles: 5 min",
@@ -552,7 +552,7 @@ object AnimeTemplateCatalog {
             relatedCharacters = listOf(
                 RelatedAnimeCharacter("Roronoa Zoro", "Three-Sword Master", "Heavy Upper-Body Strength, Grip & Iron Core", "Three-Sword Push & Row Split"),
                 RelatedAnimeCharacter("Sanji", "Black Leg Chef", "Explosive Leg Power, Balance & Balanced Fuel", "Diable Split-Squat Tempo"),
-                RelatedAnimeCharacter("Nami", "Navigator", "Smart Pacing, Posture Clarity & Daily Rhythm", "Grand Line Recovery Walk")
+                RelatedAnimeCharacter("Shanks", "Red-Haired Emperor", "Calm Conqueror's Poise, Balance & Core Presence", "Haki Core Stability Hold")
             )
         ),
 
@@ -569,7 +569,7 @@ object AnimeTemplateCatalog {
             xpMark = "+70 XP / DAY",
             weeklyDays = 5,
             avgDurationMin = 22,
-            posterRes = 0,
+            posterRes = R.drawable.img_tpl_10_black_clover,
             accentColor = Color(0xFF991B1B),
             beginnerScaling = listOf(
                 "Incline Push-Ups & Towel Pull Rows: 2 sets x 10",
@@ -621,7 +621,7 @@ object AnimeTemplateCatalog {
             xpMark = "+65 XP / DAY",
             weeklyDays = 5,
             avgDurationMin = 20,
-            posterRes = 0,
+            posterRes = R.drawable.img_tpl_11_fairy_tail,
             accentColor = Color(0xFFEA580C),
             beginnerScaling = listOf(
                 "Warm-Up Star Steps & Arm Circles: 3 min",
@@ -673,7 +673,7 @@ object AnimeTemplateCatalog {
             xpMark = "+65 XP / DAY",
             weeklyDays = 5,
             avgDurationMin = 22,
-            posterRes = R.drawable.img_anime_gon_nen,
+            posterRes = R.drawable.img_tpl_12_hunter_x_hunter,
             accentColor = Color(0xFF059669),
             beginnerScaling = listOf(
                 "Ten Focus Breath & Forest Mobility: 4 min",
@@ -706,9 +706,9 @@ object AnimeTemplateCatalog {
             franchiseName = "Hunter x Hunter",
             heroCharacterName = "Gon Freecss",
             relatedCharacters = listOf(
-                RelatedAnimeCharacter("Killua Zoldyck", "Godspeed Assassin", "Lightning Footwork, Reflexes & Agile Core", "Godspeed Lateral Drills"),
-                RelatedAnimeCharacter("Kurapika", "Chain Tactician", "Calm Precision, Grip Strength & Focus", "Judgment Balance Sequence"),
-                RelatedAnimeCharacter("Biscuit Krueger", "Nen Master", "Foundational Form Mastery & Smart Scaling", "Mastery Tempo Form Drill")
+                RelatedAnimeCharacter("Killua Zoldyck", "Godspeed", "Lightning Footwork, Reflexes & Agile Core", "Godspeed Lateral Drills"),
+                RelatedAnimeCharacter("Kurapika", "Chain User", "Calm Precision, Grip Strength & Focus", "Judgment Balance Sequence"),
+                RelatedAnimeCharacter("Hisoka Morow", "The Magician", "Elastic Mobility, Balance & Creative Agility", "Bungee Core Flow")
             )
         ),
 
@@ -725,7 +725,7 @@ object AnimeTemplateCatalog {
             xpMark = "+70 XP / DAY",
             weeklyDays = 5,
             avgDurationMin = 22,
-            posterRes = R.drawable.img_anime_deku_ofa,
+            posterRes = R.drawable.img_tpl_13_my_hero_academia,
             accentColor = Color(0xFF10B981),
             beginnerScaling = listOf(
                 "5% Vessel Warm-Up & Hip Mobility: 4 min",
@@ -777,7 +777,7 @@ object AnimeTemplateCatalog {
             xpMark = "+55 XP / DAY",
             weeklyDays = 5,
             avgDurationMin = 15,
-            posterRes = 0,
+            posterRes = R.drawable.img_tpl_14_death_note,
             accentColor = Color(0xFF475569),
             beginnerScaling = listOf(
                 "Thoracic Desk Posture & Neck Release: 4 min",
@@ -810,8 +810,9 @@ object AnimeTemplateCatalog {
             franchiseName = "Death Note",
             heroCharacterName = "Light Yagami",
             relatedCharacters = listOf(
-                RelatedAnimeCharacter("L Lawliet", "World Detective", "Deep Hip Mobility, Squat Flexibility & Sharp Focus", "Detective Deep-Squat Mobility"),
-                RelatedAnimeCharacter("Soichiro Yagami", "Task Force Chief", "Steady Integrity, Upright Posture & Daily Walks", "Morning Discipline Stride")
+                RelatedAnimeCharacter("L Lawliet", "Greatest Detective", "Deep Hip Mobility, Squat Flexibility & Sharp Focus", "Detective Deep-Squat Mobility"),
+                RelatedAnimeCharacter("Ryuk", "Shinigami", "Loose Joint Unwind & Evening Reset Strolls", "Midnight Posture Release"),
+                RelatedAnimeCharacter("Misa Amane", "Second Kira", "High-Tempo Rhythm Cardio & Energetic Posture", "Spotlight Cardio Cadence")
             )
         ),
 
@@ -828,7 +829,7 @@ object AnimeTemplateCatalog {
             xpMark = "+65 XP / DAY",
             weeklyDays = 5,
             avgDurationMin = 20,
-            posterRes = R.drawable.img_anime_kaneki_ghoul,
+            posterRes = R.drawable.img_tpl_15_tokyo_ghoul,
             accentColor = Color(0xFFBE123C),
             beginnerScaling = listOf(
                 "Quiet Posture & Shoulder Mobility Flow: 4 min",
@@ -862,14 +863,67 @@ object AnimeTemplateCatalog {
             heroCharacterName = "Ken Kaneki",
             relatedCharacters = listOf(
                 RelatedAnimeCharacter("Touka Kirishima", "20th Ward Sprinter", "Explosive Sprint Agility & Leg Conditioning", "Wing-Step Sprint Drills"),
-                RelatedAnimeCharacter("Koutarou Amon", "CCG Investigator", "High-Volume Push-Up Grit & Discipline", "Investigator Push-Up Pyramid")
+                RelatedAnimeCharacter("Juzou Suzuya", "Acrobatic Striker", "Dynamic Flexibility, Balance & Rapid Footwork", "Stitched Agility Flow"),
+                RelatedAnimeCharacter("Rize Kamishiro", "Binge Eater", "Calm Poise, Core Control & High-Focus Tempo", "Crimson Core Stability")
             )
         ),
 
-        // 16. Chainsaw Man — Denji
+        // 16. Dandadan — Okarun
+        AnimeWorkoutTemplate(
+            id = "anime_dandadan_okarun",
+            lotCode = "WORLD 16",
+            name = "Turbo-Possessed Velocity",
+            inspiration = "Dandadan • Okarun",
+            focusTag = "Cardio & Speed",
+            tagline = "All-out sprint conditioning, elastic ankle speed, explosive core & unstoppable heart.",
+            summary = "Enter the Turbo Spirit Torii Shrine: go all-out like Okarun with progressive bodyweight push-ups, elastic squat-sprints, agility footwork, and smart tendon recovery.",
+            difficultyLabel = "Turbo-Possessed • Speed + Grit",
+            xpMark = "+70 XP / DAY",
+            weeklyDays = 5,
+            avgDurationMin = 20,
+            posterRes = R.drawable.img_tpl_16_dandadan,
+            accentColor = Color(0xFFD946EF),
+            beginnerScaling = listOf(
+                "Ankle & Hip Speed Prep + Star Steps: 3 min",
+                "Incline Push-Ups & Bodyweight Squats: 2 sets x 12",
+                "High-Knee March & Forearm Plank: 2 rounds x 30s",
+                "Turbo Cadence Walk / Easy Jog: 12 min"
+            ),
+            steadyScaling = listOf(
+                "All-Out High-Knees & Mountain Climbers: 4 rounds x 35s",
+                "Crisp Push-Ups & Deep Tempo Squats: 3 sets x 15",
+                "Alternating Reverse Lunges & Hollow Core: 3 sets x 14",
+                "Torii Gate Interval Run: 18 min"
+            ),
+            heroScaling = listOf(
+                "100 km/h Sprint-Walk Interval Bursts: 22 min",
+                "Full-Throttle Push-Ups, Squats & Burpees: 4 rounds",
+                "Explosive Split Lunges & Core V-Ups: 4 sets x 16",
+                "Shrine Mobility & Calf Decompression: 8 min"
+            ),
+            weeklySchedule = listOf(
+                TemplateDaySchedule("MON", "All-Out Push, Squat & Core Conditioning", "fitness", 20),
+                TemplateDaySchedule("TUE", "Turbo Spirit Sprint Intervals", "endurance", 20),
+                TemplateDaySchedule("WED", "Psychic Balance & Tendon Yoga", "yoga", 15),
+                TemplateDaySchedule("THU", "Elastic Lower-Body & Agility", "fitness", 20),
+                TemplateDaySchedule("FRI", "Full-Throttle Yokai Circuit", "fitness", 22),
+                TemplateDaySchedule("SAT", "Shrine Recovery Walk & Stretch", "recovery", 14),
+                TemplateDaySchedule("SUN", "Rest & Recharge Day", "rest", 0, restDay = true)
+            ),
+            pairedDietId = "athletic_clean",
+            franchiseName = "Dandadan",
+            heroCharacterName = "Okarun",
+            relatedCharacters = listOf(
+                RelatedAnimeCharacter("Momo Ayase", "Psychic Medium", "Sharp Reflexes, Core Poise & Protective Balance", "Psychic Guard Stance Flow"),
+                RelatedAnimeCharacter("Turbo Granny", "Yokai Spirit", "Blistering Cadence Speed & Leg Turnover", "100 km/h High-Knee Sprints"),
+                RelatedAnimeCharacter("Seiko Ayase", "Spirit Medium", "Grounded Athletic Power & Unshakeable Posture", "Shrine Bat-Swing Core Rotation")
+            )
+        ),
+
+        // 17. Chainsaw Man — Denji
         AnimeWorkoutTemplate(
             id = "anime_denji_chainsaw",
-            lotCode = "WORLD 16",
+            lotCode = "WORLD 17",
             name = "Ripcord High-Rev Circuit",
             inspiration = "Chainsaw Man • Denji",
             focusTag = "Cardio & Speed",
@@ -879,7 +933,7 @@ object AnimeTemplateCatalog {
             xpMark = "+70 XP / DAY",
             weeklyDays = 5,
             avgDurationMin = 20,
-            posterRes = 0,
+            posterRes = R.drawable.img_tpl_17_chainsaw_man,
             accentColor = Color(0xFFD97706),
             beginnerScaling = listOf(
                 "Ripcord Warm-Up (Star Steps & Arm Swings): 3 min",
@@ -912,15 +966,16 @@ object AnimeTemplateCatalog {
             franchiseName = "Chainsaw Man",
             heroCharacterName = "Denji",
             relatedCharacters = listOf(
-                RelatedAnimeCharacter("Aki Hayakawa", "Division 4 Tactician", "Clean Morning Routine, Posture & Structured Cardio", "Morning Precision Run"),
-                RelatedAnimeCharacter("Power", "Fiend Brawler", "Playful High-Energy Sprints & Explosive Jumps", "Wild Sprint Bursts")
+                RelatedAnimeCharacter("Makima", "Control Director", "Calm Authority, Upright Posture & Precision Pacing", "Zero-Wasted-Motion Core Control"),
+                RelatedAnimeCharacter("Power", "Fiend Brawler", "Playful High-Energy Sprints & Explosive Jumps", "Wild Sprint Bursts"),
+                RelatedAnimeCharacter("Aki Hayakawa", "Division 4 Tactician", "Clean Morning Routine, Posture & Structured Cardio", "Morning Precision Run")
             )
         ),
 
-        // 17. Boruto — Boruto Uzumaki
+        // 18. Boruto — Boruto Uzumaki
         AnimeWorkoutTemplate(
             id = "anime_boruto_karma",
-            lotCode = "WORLD 17",
+            lotCode = "WORLD 18",
             name = "Next-Gen Karma Agility",
             inspiration = "Boruto • Boruto Uzumaki",
             focusTag = "Agility",
@@ -930,7 +985,7 @@ object AnimeTemplateCatalog {
             xpMark = "+65 XP / DAY",
             weeklyDays = 5,
             avgDurationMin = 18,
-            posterRes = 0,
+            posterRes = R.drawable.img_tpl_18_boruto,
             accentColor = Color(0xFF0EA5E9),
             beginnerScaling = listOf(
                 "Quick-Step Agility Footwork & Balance: 3 rounds x 30s",
@@ -963,15 +1018,16 @@ object AnimeTemplateCatalog {
             franchiseName = "Boruto",
             heroCharacterName = "Boruto Uzumaki",
             relatedCharacters = listOf(
+                RelatedAnimeCharacter("Kawaki", "Karma Rival", "Raw Explosive Push-Pull Grit & Core Armor", "Karma Burst Push-Up Circuit"),
                 RelatedAnimeCharacter("Sarada Uchiha", "Sharingan Ace", "Visual Focus, Precision Squats & Core Control", "Precision Focus Lunges"),
                 RelatedAnimeCharacter("Mitsuki", "Sage Mobility", "Supple Spine Flexibility & Calm Breathwork", "Serpent Spine Mobility Flow")
             )
         ),
 
-        // 18. Dr. Stone — Senku Ishigami
+        // 19. Dr. Stone — Senku Ishigami
         AnimeWorkoutTemplate(
             id = "anime_senku_science",
-            lotCode = "WORLD 18",
+            lotCode = "WORLD 19",
             name = "Kingdom of Science Formula",
             inspiration = "Dr. Stone • Senku Ishigami",
             focusTag = "Consistency",
@@ -981,7 +1037,7 @@ object AnimeTemplateCatalog {
             xpMark = "+60 XP / DAY",
             weeklyDays = 5,
             avgDurationMin = 18,
-            posterRes = 0,
+            posterRes = R.drawable.img_tpl_19_dr_stone,
             accentColor = Color(0xFF16A34A),
             beginnerScaling = listOf(
                 "Biomechanics Joint Warm-Up (Ankles to Neck): 4 min",
@@ -1014,26 +1070,26 @@ object AnimeTemplateCatalog {
             franchiseName = "Dr. Stone",
             heroCharacterName = "Senku Ishigami",
             relatedCharacters = listOf(
-                RelatedAnimeCharacter("Taiju Oki", "Stamina Engine", "Endless Aerobic Endurance & Positive Grit", "Infinite Stamina Walk/Run"),
+                RelatedAnimeCharacter("Chrome", "Science Explorer", "Curious Daily Consistency & Trail Stamina", "Discovery Cadence Walk"),
                 RelatedAnimeCharacter("Kohaku", "Lioness Scout", "Explosive Agility, Sprint Speed & Mobility", "Kingdom Scout Agility Flow"),
                 RelatedAnimeCharacter("Tsukasa Shishio", "Apex Strength", "Heavy Calisthenics & Functional Upper Power", "Apex Compound Push-Pull")
             )
         ),
 
-        // 19. The Seven Deadly Sins — Meliodas
+        // 20. The Seven Deadly Sins — Meliodas
         AnimeWorkoutTemplate(
             id = "anime_meliodas_wrath",
-            lotCode = "WORLD 19",
+            lotCode = "WORLD 20",
             name = "Full Counter Power & Poise",
             inspiration = "The Seven Deadly Sins • Meliodas",
             focusTag = "Strength",
             tagline = "Compact explosive power, calm counter-balance stance & steady tavern-to-peak stamina.",
             summary = "Train along Britannia Highland Ridge: combine explosive compact bodyweight strength, balanced counter-stance agility, and buoyant recovery inspired by Captain Meliodas.",
-            difficultyLabel = "Dragon Captain • Power + Balance",
+            difficultyLabel = "Dragon's Sin of Wrath • Power + Balance",
             xpMark = "+65 XP / DAY",
             weeklyDays = 5,
             avgDurationMin = 20,
-            posterRes = 0,
+            posterRes = R.drawable.img_tpl_20_seven_deadly_sins,
             accentColor = Color(0xFFCA8A04),
             beginnerScaling = listOf(
                 "Counter-Stance Squats & Hip Openers: 2 sets x 12",
@@ -1066,60 +1122,9 @@ object AnimeTemplateCatalog {
             franchiseName = "The Seven Deadly Sins",
             heroCharacterName = "Meliodas",
             relatedCharacters = listOf(
-                RelatedAnimeCharacter("Escanor", "Lion Sin of Pride", "Peak Noon Compound Strength & Upright Posture", "Sunshine Pike-Up Strength"),
-                RelatedAnimeCharacter("Ban", "Undying Endurance", "Unbreakable Stamina & Quick Recovery Flow", "High-Volume Endurance Circuit"),
-                RelatedAnimeCharacter("Diane", "Serpent Vanguard", "Grounded Leg Power & Rhythmic Mobility", "Earth-Stance Deep Squats")
-            )
-        ),
-
-        // 20. Mob Psycho 100 — Shigeo Kageyama
-        AnimeWorkoutTemplate(
-            id = "anime_mob_psychic",
-            lotCode = "WORLD 20",
-            name = "Body Improvement Club 100%",
-            inspiration = "Mob Psycho 100 • Shigeo Kageyama",
-            focusTag = "Consistency",
-            tagline = "Supportive beginner-friendly fitness club — honest effort, zero judgment & steady self-growth.",
-            summary = "Join the Body Improvement Club in the 100% Psychic Cityscape: celebrate showing up at your own pace just like Mob — gentle progression, calm emotional balance, and supportive daily habits.",
-            difficultyLabel = "Beginner Champion • 100% Heart",
-            xpMark = "+60 XP / DAY",
-            weeklyDays = 5,
-            avgDurationMin = 16,
-            posterRes = 0,
-            accentColor = Color(0xFF6366F1),
-            beginnerScaling = listOf(
-                "Club Warm-Up Jog-in-Place & Arm Swings: 3 min",
-                "Wall or Knee Push-Ups (Your Pace!): 2 sets x 8",
-                "Chair-Tap Squats & Gentle Bridges: 2 sets x 10",
-                "Calm 100% Mindful Walk + Breath: 10 min"
-            ),
-            steadyScaling = listOf(
-                "Body Improvement Push-Ups & Squats: 3 sets x 12",
-                "Alternating Lunges & Forearm Plank: 3 sets x 10 / 30s",
-                "Star-Step Cardio & Bird-Dog Core: 3 rounds x 30s",
-                "Club Neighborhood Jog / Walk: 18 min"
-            ),
-            heroScaling = listOf(
-                "100% Club Circuit (Push-Ups, Squats, Planks, Climbers): 4 rounds",
-                "Pike Push-Ups & Bench Dips: 3 sets x 12",
-                "Steady 25-Min Endurance Run / Brisk Walk",
-                "Emotional Balance Breath & Stretch: 10 min"
-            ),
-            weeklySchedule = listOf(
-                TemplateDaySchedule("MON", "Body Improvement Basics A", "fitness", 16),
-                TemplateDaySchedule("TUE", "Club Neighborhood Walk / Jog", "endurance", 18),
-                TemplateDaySchedule("WED", "100% Calm Mind & Posture Yoga", "yoga", 15),
-                TemplateDaySchedule("THU", "Body Improvement Basics B", "fitness", 16),
-                TemplateDaySchedule("FRI", "Fight On! Full Club Circuit", "fitness", 20),
-                TemplateDaySchedule("SAT", "Restorative Stretch & Gratitude", "recovery", 14),
-                TemplateDaySchedule("SUN", "Rest & Recharge Day", "rest", 0, restDay = true)
-            ),
-            pairedDietId = "home_everyday",
-            franchiseName = "Mob Psycho 100",
-            heroCharacterName = "Shigeo Kageyama",
-            relatedCharacters = listOf(
-                RelatedAnimeCharacter("Musashi Goda", "Club Captain", "Encouraging Strength Mentorship & Consistent Habits", "Fight-On Compound Set"),
-                RelatedAnimeCharacter("Reigen Arataka", "Mentor", "Stress Relief, Desk Posture & Shoulder Unwind", "Shoulder Tension Release")
+                RelatedAnimeCharacter("Ban", "Fox's Sin of Greed", "Unbreakable Stamina & Quick Recovery Flow", "High-Volume Endurance Circuit"),
+                RelatedAnimeCharacter("Escanor", "Lion's Sin of Pride", "Peak Noon Compound Strength & Upright Posture", "Sunshine Pike-Up Strength"),
+                RelatedAnimeCharacter("King", "Grizzly's Sin of Sloth", "Effortless Floating Posture & Breath Mobility", "Spirit Spear Balance Flow")
             )
         )
     )
@@ -1139,8 +1144,8 @@ object AnimeTemplateCatalog {
             "anime_naruto_chakra", "anime_rock_lee_taijutsu" -> "anime_naruto_chakra"
             // Demon Slayer aliases
             "breath_mastery", "tanjiro_protocol", "anime_tanjirou_water", "violet_serenity" -> "breath_mastery"
-            // Attack on Titan aliases (Levi + related Mikasa)
-            "anime_levi_scout", "mikasa_resolve", "mikasa_protocol", "yor_grace" -> "anime_levi_scout"
+            // Attack on Titan aliases (Eren + related Levi / Mikasa)
+            "anime_levi_scout", "anime_eren_titan", "mikasa_resolve", "mikasa_protocol", "yor_grace" -> "anime_levi_scout"
             // Bleach aliases
             "anime_ichigo_reaper" -> "anime_ichigo_reaper"
             // One Piece aliases (Luffy + related Zoro)
@@ -1157,6 +1162,8 @@ object AnimeTemplateCatalog {
             "anime_light_tactician" -> "anime_light_tactician"
             // Tokyo Ghoul aliases
             "anime_kaneki_ghoul" -> "anime_kaneki_ghoul"
+            // Dandadan aliases (plus legacy Mob Psycho alias for saved profiles)
+            "anime_dandadan_okarun", "dandadan_protocol", "anime_mob_psychic" -> "anime_dandadan_okarun"
             // Chainsaw Man aliases
             "anime_denji_chainsaw", "anime_kuwabara_sword" -> "anime_denji_chainsaw"
             // Boruto aliases
@@ -1165,8 +1172,6 @@ object AnimeTemplateCatalog {
             "anime_senku_science" -> "anime_senku_science"
             // Seven Deadly Sins aliases
             "anime_meliodas_wrath" -> "anime_meliodas_wrath"
-            // Mob Psycho 100 aliases
-            "anime_mob_psychic" -> "anime_mob_psychic"
             else -> id
         }
         return templates.firstOrNull { it.id == canonical } ?: templates.first()

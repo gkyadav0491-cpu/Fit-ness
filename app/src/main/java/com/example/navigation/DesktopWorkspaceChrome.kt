@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
@@ -50,6 +51,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -502,10 +504,11 @@ internal fun DesktopSupportingPane(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
                     .clickable { onOpenTemplate(tpl.id) },
-                shape = RectangleShape,
+                shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                border = BorderStroke(1.dp, NexusTheme.colors.cardBorder)
+                border = BorderStroke(1.dp, tpl.accentColor.copy(alpha = 0.45f))
             ) {
                 Row(
                     modifier = Modifier.padding(10.dp),
@@ -514,11 +517,14 @@ internal fun DesktopSupportingPane(
                     TemplateCoverArtwork(
                         template = tpl,
                         compact = true,
-                        modifier = Modifier.size(width = 42.dp, height = 56.dp)
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(width = 44.dp, height = 66.dp)
+                            .clip(RoundedCornerShape(8.dp))
                     )
                     Spacer(Modifier.width(10.dp))
                     Column {
-                        Text(tpl.inspiration, style = MaterialTheme.typography.labelSmall, color = NexusHotRed)
+                        Text(tpl.franchiseName.ifBlank { tpl.inspiration }, style = MaterialTheme.typography.labelSmall, color = tpl.accentColor)
                         Text(tpl.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
