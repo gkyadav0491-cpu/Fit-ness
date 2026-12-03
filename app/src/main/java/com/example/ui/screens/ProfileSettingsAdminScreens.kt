@@ -91,6 +91,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.ui.platform.LocalContext
 import com.example.R
 import com.example.data.CharacterCatalog
 import com.example.data.DisplayLayoutMode
@@ -98,6 +101,7 @@ import com.example.data.PlayerAvatarCatalog
 import com.example.data.RankSystem
 import com.example.data.TrainingCatalog
 import com.example.data.WorkoutAnalyticsEngine
+import com.example.notifications.DailyWorkoutReminderManager
 import com.example.i18n.LocalStrings
 import com.example.ui.components.AnimeCharacterJourneyCard
 import com.example.ui.components.BodyMetricsProfileSection
@@ -611,6 +615,7 @@ fun ProfileScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     viewModel: NexusViewModel,
@@ -622,15 +627,30 @@ fun SettingsScreen(
     onEditQuestionnaire: () -> Unit = {},
     onBackToDashboard: () -> Unit = {}
 ) {
+    val context = LocalContext.current
     val strings = LocalStrings.current
     val profile by viewModel.profile.collectAsState()
     var showExportDialog by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var reminderConfig by remember { mutableStateOf(DailyWorkoutReminderManager.loadConfig(context)) }
+    var reminderStatusNote by remember { mutableStateOf<String?>(null) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        viewModel.updateSettings(mapOf("remindersEnabled" to granted))
+        if (granted) {
+            reminderConfig = DailyWorkoutReminderManager.scheduleDailyReminder(
+                context = context,
+                hourOfDay = reminderConfig.hourOfDay,
+                minute = reminderConfig.minute
+            )
+            viewModel.updateSettings(mapOf("remindersEnabled" to true))
+            reminderStatusNote = "Daily reminders active at ${reminderConfig.formattedTime()}."
+        } else {
+            reminderConfig = DailyWorkoutReminderManager.cancelDailyReminder(context)
+            viewModel.updateSettings(mapOf("remindersEnabled" to false))
+            reminderStatusNote = "Notification permission denied — FIT NESS continues normally without alerts."
+        }
     }
 
     if (showExportDialog) {
@@ -795,17 +815,203 @@ fun SettingsScreen(
                     )
                     SettingToggleRow(
                         title = strings.remindersLabel,
-                        subtitle = "Optional, guilt-free reminders for planned sessions (never sent without permission).",
-                        checked = profile.remindersEnabled,
+                        subtitle = "Optional, guilt-free reminders for workouts, yoga, daily challenges, and streaks.",
+                        checked = reminderConfig.enabled || profile.remindersEnabled,
                         onCheckedChange = { enable ->
-                            if (enable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            if (enable) {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                    !DailyWorkoutReminderManager.canPostNotifications(context)
+                                ) {
+                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    reminderConfig = DailyWorkoutReminderManager.scheduleDailyReminder(
+                                        context = context,
+                                        hourOfDay = reminderConfig.hourOfDay,
+                                        minute = reminderConfig.minute
+                                    )
+                                    viewModel.updateSettings(mapOf("remindersEnabled" to true))
+                                    reminderStatusNote = "Scheduled daily at ${reminderConfig.formattedTime()}."
+                                }
                             } else {
-                                viewModel.updateSettings(mapOf("remindersEnabled" to enable))
+                                reminderConfig = DailyWorkoutReminderManager.cancelDailyReminder(context)
+                                viewModel.updateSettings(mapOf("remindersEnabled" to false))
+                                reminderStatusNote = "Daily reminders paused."
                             }
                         },
                         testTag = "settings_reminders_switch"
                     )
+                }
+            }
+        }
+
+        // Smart Daily Reminder Schedule & Categories
+        item {
+            val remindersActive = reminderConfig.enabled || profile.remindersEnabled
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(
+                    1.dp,
+                    if (remindersActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                    else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                ),
+                modifier = Modifier.testTag("settings_smart_reminders_card")
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.NotificationsActive,
+                            contentDescription = "Smart Daily Reminders",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Smart Daily Reminders", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = if (remindersActive) {
+                                    "Scheduled daily at ${reminderConfig.formattedTime()} • ${reminderConfig.activeCategoriesSummary()}"
+                                } else {
+                                    "Enable reminders above to schedule gentle daily alerts."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Schedule,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "Preferred Reminder Time",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        DailyWorkoutReminderManager.presetTimes.forEach { (h, m) ->
+                            val selected = reminderConfig.hourOfDay == h && reminderConfig.minute == m
+                            val label = com.example.notifications.DailyReminderConfig(
+                                hourOfDay = h,
+                                minute = m
+                            ).formattedTime()
+                            FilterChip(
+                                selected = selected,
+                                onClick = {
+                                    reminderConfig = if (remindersActive) {
+                                        DailyWorkoutReminderManager.scheduleDailyReminder(context, h, m)
+                                    } else {
+                                        reminderConfig.copy(hourOfDay = h, minute = m)
+                                    }
+                                    reminderStatusNote = if (remindersActive) {
+                                        "Reminder updated to ${reminderConfig.formattedTime()}."
+                                    } else {
+                                        "Preferred time set to ${reminderConfig.formattedTime()}."
+                                    }
+                                },
+                                label = { Text(label) },
+                                modifier = Modifier.testTag("settings_reminder_time_${h}_${m}")
+                            )
+                        }
+                    }
+
+                    SettingToggleRow(
+                        title = "Daily Workout Reminder",
+                        subtitle = "Remind me to start my Home or Gym protocol workout.",
+                        checked = reminderConfig.workoutReminder,
+                        onCheckedChange = { checked ->
+                            reminderConfig = DailyWorkoutReminderManager.updateCategoryPreferences(
+                                context = context,
+                                workoutReminder = checked
+                            )
+                        },
+                        testTag = "settings_reminder_cat_workout"
+                    )
+                    SettingToggleRow(
+                        title = "Yoga & Mobility Reminder",
+                        subtitle = "Gentle stretch and breathwork session nudge.",
+                        checked = reminderConfig.yogaReminder,
+                        onCheckedChange = { checked ->
+                            reminderConfig = DailyWorkoutReminderManager.updateCategoryPreferences(
+                                context = context,
+                                yogaReminder = checked
+                            )
+                        },
+                        testTag = "settings_reminder_cat_yoga"
+                    )
+                    SettingToggleRow(
+                        title = "Daily Challenge Reminder",
+                        subtitle = "Alert when today's +XP daily quests are waiting.",
+                        checked = reminderConfig.challengeReminder,
+                        onCheckedChange = { checked ->
+                            reminderConfig = DailyWorkoutReminderManager.updateCategoryPreferences(
+                                context = context,
+                                challengeReminder = checked
+                            )
+                        },
+                        testTag = "settings_reminder_cat_challenge"
+                    )
+                    SettingToggleRow(
+                        title = "Optional Streak Reminder",
+                        subtitle = "Zero-guilt reminder to keep your daily streak flame lit.",
+                        checked = reminderConfig.streakReminder,
+                        onCheckedChange = { checked ->
+                            reminderConfig = DailyWorkoutReminderManager.updateCategoryPreferences(
+                                context = context,
+                                streakReminder = checked
+                            )
+                        },
+                        testTag = "settings_reminder_cat_streak"
+                    )
+
+                    OutlinedButton(
+                        onClick = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                !DailyWorkoutReminderManager.canPostNotifications(context)
+                            ) {
+                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                val sent = DailyWorkoutReminderManager.showWorkoutReminderNotification(
+                                    context = context,
+                                    isTest = true
+                                )
+                                reminderStatusNote = if (sent) {
+                                    "Test reminder sent! Check your notification tray."
+                                } else {
+                                    "Notifications are disabled in Android system settings for FIT NESS."
+                                }
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("settings_test_reminder_btn")
+                    ) {
+                        Icon(Icons.Default.NotificationsActive, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Send Test Notification")
+                    }
+
+                    reminderStatusNote?.let { note ->
+                        Text(
+                            text = note,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
             }
         }

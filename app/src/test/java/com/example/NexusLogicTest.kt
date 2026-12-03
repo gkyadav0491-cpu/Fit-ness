@@ -96,29 +96,36 @@ class NexusLogicTest {
     }
 
     @Test
-    fun `template catalog includes 23 unique anime protocols with life dossiers, 11 exercises, 3d previews, and paired diets`() {
+    fun `template catalog includes 20 unique anime franchise worlds with zero duplicates, life dossiers, 11 exercises, 3d previews, and paired diets`() {
         val templates = com.example.data.AnimeTemplateCatalog.templates
-        assertEquals(23, templates.size)
-        assertEquals(23, templates.map { it.id }.toSet().size)
+        assertEquals(20, templates.size)
+        assertEquals(20, templates.map { it.id }.toSet().size)
+        assertEquals(20, templates.map { it.franchiseName }.toSet().size)
         assertEquals(6, com.example.data.PlayerAvatarCatalog.avatars.size)
+
         val jinwoo = com.example.data.AnimeTemplateCatalog.byId("jinwoo_protocol")
-        val toji = com.example.data.AnimeTemplateCatalog.byId("toji_restriction")
-        val mikasa = com.example.data.AnimeTemplateCatalog.byId("mikasa_resolve")
-        val yor = com.example.data.AnimeTemplateCatalog.byId("yor_grace")
-        val maki = com.example.data.AnimeTemplateCatalog.byId("maki_awakening")
-        val violet = com.example.data.AnimeTemplateCatalog.byId("violet_serenity")
-        val ichigo = com.example.data.AnimeTemplateCatalog.byId("anime_ichigo_reaper")
-        val heroQuest = com.example.data.AnimeTemplateCatalog.byId("anime_50day_hero_quest")
-        val ashborn = com.example.data.AnimeTemplateCatalog.byId("anime_ashborn_monarch")
-        assertTrue(jinwoo.inspiration.contains("Sung Jin-Woo"))
-        assertTrue(toji.inspiration.contains("Toji Fushiguro"))
-        assertTrue(mikasa.isHeroineSpotlight && mikasa.inspiration.contains("Mikasa"))
-        assertTrue(yor.isHeroineSpotlight && yor.inspiration.contains("Yor"))
-        assertTrue(maki.isHeroineSpotlight && maki.inspiration.contains("Maki"))
-        assertTrue(violet.isHeroineSpotlight && violet.inspiration.contains("Violet"))
-        assertTrue(ichigo.name.contains("Ichigo"))
-        assertTrue(heroQuest.name.contains("50-Day Hero Quest"))
-        assertTrue(ashborn.name.contains("Ashborn"))
+        val gojo = com.example.data.AnimeTemplateCatalog.byId("limitless_balance")
+        val saitama = com.example.data.AnimeTemplateCatalog.byId("hero_steady")
+        val goku = com.example.data.AnimeTemplateCatalog.byId("anime_goku_ki")
+        val naruto = com.example.data.AnimeTemplateCatalog.byId("anime_naruto_chakra")
+        val luffy = com.example.data.AnimeTemplateCatalog.byId("anime_luffy_pirate")
+        val mob = com.example.data.AnimeTemplateCatalog.byId("anime_mob_psychic")
+
+        assertEquals("Solo Leveling", jinwoo.franchiseName)
+        assertEquals("Sung Jin-Woo", jinwoo.heroCharacterName)
+        assertTrue(jinwoo.relatedCharacters.isNotEmpty())
+        assertEquals("Jujutsu Kaisen", gojo.franchiseName)
+        assertEquals("Satoru Gojo", gojo.heroCharacterName)
+        assertEquals("One Punch Man", saitama.franchiseName)
+        assertEquals("Dragon Ball", goku.franchiseName)
+        assertEquals("Naruto", naruto.franchiseName)
+        assertEquals("One Piece", luffy.franchiseName)
+        assertEquals("Mob Psycho 100", mob.franchiseName)
+
+        // Legacy template IDs gracefully resolve to their franchise world without losing user data
+        assertEquals("jinwoo_protocol", com.example.data.AnimeTemplateCatalog.byId("anime_ashborn_monarch").id)
+        assertEquals("limitless_balance", com.example.data.AnimeTemplateCatalog.byId("toji_restriction").id)
+
         val valid3dIds = com.example.data.Exercise3DCatalog.exercises.map { it.id }.toSet()
         templates.forEach { tpl ->
             assertEquals("Template ${tpl.id} must have 7 days", 7, tpl.weeklySchedule.size)
@@ -139,20 +146,30 @@ class NexusLogicTest {
                     ex.mapped3dExerciseId != null && ex.mapped3dExerciseId in valid3dIds
                 )
             }
+            // Each of the 20 franchises has its own distinctive visual theme
+            val visual = com.example.ui.theme.templateVisualThemeFor(tpl.id)
+            assertEquals(tpl.franchiseName, visual.franchiseName)
         }
     }
 
     @Test
-    fun `exercise 3d catalog provides 15 articulated exercises with finite joint math`() {
+    fun `exercise 3d catalog provides 20 articulated models including 15 exercises and 5 yoga poses with finite joint math`() {
         val exercises = com.example.data.Exercise3DCatalog.exercises
-        assertEquals(15, exercises.size)
-        assertEquals(15, exercises.map { it.id }.toSet().size)
+        assertEquals(20, exercises.size)
+        assertEquals(20, exercises.map { it.id }.toSet().size)
+        assertTrue(com.example.data.Exercise3DCatalog.yogaPoses.size >= 5)
+        assertTrue(com.example.data.Exercise3DCatalog.fitnessExercises.size >= 13)
         val ids = exercises.map { it.id }.toSet()
         assertTrue("pike_pushups" in ids)
         assertTrue("dips" in ids)
         assertTrue("burpees" in ids)
         assertTrue("pullups_rows" in ids)
         assertTrue("core_vups" in ids)
+        assertTrue("warrior_two_yoga" in ids)
+        assertTrue("downward_dog_yoga" in ids)
+        assertTrue("cobra_stretch_yoga" in ids)
+        assertTrue("tree_balance_yoga" in ids)
+        assertTrue("chair_breath_yoga" in ids)
         val phases = listOf(0f, 0.25f, 0.5f, 0.75f, 1f)
         exercises.forEach { ex ->
             assertTrue("Exercise ${ex.id} must have form cues", ex.formCues.size >= 3)
@@ -767,5 +784,44 @@ class NexusLogicTest {
         assertEquals("Prompt 2", capped[0].text)
         assertFalse(capped[1].isUser)
         assertEquals("Reply 2", capped[1].text)
+    }
+
+    @Test
+    fun `smart startup routing and daily reminder scheduler behave deterministically`() {
+        assertEquals(
+            com.example.data.StartupDestination.DASHBOARD,
+            com.example.data.resolveStartupDestination(
+                hasAuthenticatedSession = true,
+                onboardingCompleted = true
+            )
+        )
+        assertEquals(
+            com.example.data.StartupDestination.ONBOARDING,
+            com.example.data.resolveStartupDestination(
+                hasAuthenticatedSession = true,
+                onboardingCompleted = false
+            )
+        )
+        assertEquals(
+            com.example.data.StartupDestination.LANDING_AUTH,
+            com.example.data.resolveStartupDestination(
+                hasAuthenticatedSession = false,
+                onboardingCompleted = true
+            )
+        )
+
+        val cfgMorning = com.example.notifications.DailyReminderConfig(enabled = true, hourOfDay = 7, minute = 30)
+        val cfgEvening = com.example.notifications.DailyReminderConfig(enabled = true, hourOfDay = 19, minute = 5)
+        assertEquals("07:30 AM", cfgMorning.formattedTime())
+        assertEquals("07:05 PM", cfgEvening.formattedTime())
+        assertTrue(cfgMorning.activeCategoriesSummary().contains("Workouts"))
+
+        val now = 1_764_345_600_000L
+        val nextTrigger = com.example.notifications.DailyWorkoutReminderManager.computeNextTriggerMillis(
+            hourOfDay = 7,
+            minute = 30,
+            nowMillis = now
+        )
+        assertTrue("Next reminder trigger must always be in the future", nextTrigger > now)
     }
 }

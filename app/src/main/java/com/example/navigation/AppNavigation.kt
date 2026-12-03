@@ -75,6 +75,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.R
+import com.example.data.AnimeTemplateCatalog
+import com.example.data.AuthSessionStore
 import com.example.data.DesktopPreferences
 import com.example.data.DisplayLayoutMode
 import com.example.data.LocalDesktopMode
@@ -82,12 +84,17 @@ import com.example.data.LocalIsOnline
 import com.example.data.NexusAiService
 import com.example.data.NexusRepository
 import com.example.data.OfflineNetworkMonitor
+import com.example.data.PendingSignUpDraft
+import com.example.data.PersistedAuthSession
+import com.example.data.attemptAutoSignIn
 import com.example.data.authStateFlow
 import com.example.data.configureFirestoreOfflinePersistence
 import com.example.data.getFirebaseAuthOrNull
+import com.example.data.resolveStartupDestination
 import com.example.data.signOutUser
 import com.example.i18n.LocalStrings
 import com.example.i18n.stringsFor
+import com.example.notifications.DailyWorkoutReminderManager
 import com.example.ui.components.LevelUpDialog
 import com.example.ui.components.TopStatusAppInfoBar
 import com.example.ui.components.WorkoutCelebrationDialog
@@ -103,6 +110,7 @@ import com.example.ui.screens.Exercise3DStudioScreen
 import com.example.ui.screens.LandingScreen
 import com.example.ui.screens.LaunchSplashScreen
 import com.example.ui.screens.MoreHubScreen
+import com.example.ui.screens.NotificationOnboardingScreen
 import com.example.ui.screens.OnboardingScreen
 import com.example.ui.screens.PlannerAndRoutinesHubScreen
 import com.example.ui.screens.PrivacyAndHelpScreen
@@ -238,19 +246,75 @@ fun AppNavigation() {
 
     var splashFinished by remember { mutableStateOf(false) }
     var preAuthStage by remember { mutableStateOf(PreAuthStage.LANDING) }
+    val initialSavedSession = remember(context) { AuthSessionStore.loadSession(context) }
+    var notificationOnboardingDone by remember(context) {
+        mutableStateOf(DailyWorkoutReminderManager.isOnboardingPromptCompleted(context))
+    }
+
+    // Background auth check while Splash runs: restore returning sessions silently
+    LaunchedEffect(firebaseAuth, credentialManager) {
+        if (firebaseAuth != null) {
+            val activeUser = firebaseAuth.currentUser
+            if (activeUser != null) {
+                AuthSessionStore.saveSession(
+                    context = context,
+                    session = PersistedAuthSession(
+                        uid = activeUser.uid,
+                        displayName = activeUser.displayName.orEmpty(),
+                        avatarKey = initialSavedSession?.takeIf { it.uid == activeUser.uid }?.avatarKey ?: "kuro",
+                        activeTemplateId = initialSavedSession?.takeIf { it.uid == activeUser.uid }?.activeTemplateId ?: "jinwoo_protocol",
+                        totalXp = initialSavedSession?.takeIf { it.uid == activeUser.uid }?.totalXp ?: 0,
+                        onboardingCompleted = initialSavedSession?.takeIf { it.uid == activeUser.uid }?.onboardingCompleted ?: false,
+                        isStandaloneSession = false
+                    )
+                )
+            } else if (initialSavedSession != null && !initialSavedSession.isStandaloneSession && credentialManager != null) {
+                attemptAutoSignIn(
+                    context = context,
+                    credentialManager = credentialManager,
+                    onAuthSuccess = {},
+                    onUnauthenticated = {},
+                    scope = scope
+                )
+            }
+        }
+    }
 
     // Stage 1: Launch Splash Animation (always runs on cold start in strict Light Theme)
     if (!splashFinished) {
-        NexusFitnessTheme(darkTheme = false, activeTemplateId = "jinwoo_protocol") {
+        val splashTemplateId = initialSavedSession?.activeTemplateId?.ifBlank { "jinwoo_protocol" } ?: "jinwoo_protocol"
+        NexusFitnessTheme(darkTheme = false, activeTemplateId = splashTemplateId) {
             LaunchSplashScreen(onSplashFinished = { splashFinished = true })
         }
         return
     }
 
-    // Standalone APK builds without google-services.json still enforce Splash -> Landing -> Auth -> Onboarding -> Dashboard.
+    // First-Launch Notification Onboarding (shown strictly ONCE; never re-prompts)
+    if (!notificationOnboardingDone) {
+        val onboardingTemplateId = initialSavedSession?.activeTemplateId?.ifBlank { "jinwoo_protocol" } ?: "jinwoo_protocol"
+        NexusFitnessTheme(darkTheme = false, activeTemplateId = onboardingTemplateId) {
+            NotificationOnboardingScreen(
+                onFinished = { notificationOnboardingDone = true }
+            )
+        }
+        return
+    }
+
+    // Standalone APK builds without google-services.json persist sessions locally via AuthSessionStore.
     if (firebaseAuth == null) {
-        var localSignedIn by remember { mutableStateOf(false) }
-        var localSetupPending by remember { mutableStateOf(true) }
+        val savedAtStartup = remember(context) { AuthSessionStore.loadSession(context) }
+        val startupDest = remember(savedAtStartup) {
+            resolveStartupDestination(
+                hasAuthenticatedSession = savedAtStartup != null,
+                onboardingCompleted = savedAtStartup?.onboardingCompleted == true
+            )
+        }
+        var localSignedIn by remember {
+            mutableStateOf(startupDest != com.example.data.StartupDestination.LANDING_AUTH)
+        }
+        var localSetupPending by remember {
+            mutableStateOf(startupDest == com.example.data.StartupDestination.ONBOARDING)
+        }
 
         CompositionLocalProvider(LocalIsOnline provides isOnline) {
             if (!localSignedIn) {
@@ -260,7 +324,27 @@ fun AppNavigation() {
                             PreAuthStage.AUTH -> {
                                 BackHandler { preAuthStage = PreAuthStage.LANDING }
                                 AuthScreen(
-                                    onAuthSuccess = { localSignedIn = true },
+                                    onAuthSuccess = {
+                                        val draft = PendingSignUpDraft.peek()
+                                        val existing = AuthSessionStore.loadSession(context)
+                                        val alreadyDone = existing?.onboardingCompleted == true
+                                        AuthSessionStore.saveSession(
+                                            context = context,
+                                            session = PersistedAuthSession(
+                                                uid = "local_standalone_user",
+                                                displayName = draft?.displayName?.takeIf { it.isNotBlank() }
+                                                    ?: existing?.displayName?.takeIf { it.isNotBlank() }
+                                                    ?: "Athlete",
+                                                avatarKey = existing?.avatarKey ?: "kuro",
+                                                activeTemplateId = existing?.activeTemplateId ?: "jinwoo_protocol",
+                                                totalXp = existing?.totalXp ?: 0,
+                                                onboardingCompleted = alreadyDone,
+                                                isStandaloneSession = true
+                                            )
+                                        )
+                                        localSetupPending = !alreadyDone
+                                        localSignedIn = true
+                                    },
                                     onBackToLanding = { preAuthStage = PreAuthStage.LANDING },
                                     allowLocalFallback = true
                                 )
@@ -320,7 +404,9 @@ fun AppNavigation() {
                             scope.launch { DesktopPreferences.setLayoutMode(context, newMode) }
                         },
                         onSignOut = {
+                            AuthSessionStore.clearSession(context)
                             localSignedIn = false
+                            localSetupPending = false
                             preAuthStage = PreAuthStage.AUTH
                         }
                     )
@@ -403,7 +489,7 @@ fun AppNavigation() {
                         scope.launch { DesktopPreferences.setLayoutMode(context, newMode) }
                     },
                     onSignOut = {
-                        signOutUser(credentialManager, scope) {
+                        signOutUser(credentialManager, scope, context = context) {
                             preAuthStage = PreAuthStage.AUTH
                         }
                     }
@@ -428,6 +514,7 @@ private fun AuthenticatedAppNavigation(
     val profileLoaded by viewModel.profileLoaded.collectAsState()
     val statusBanner by viewModel.statusBanner.collectAsState()
     val levelUpRank by viewModel.levelUpRank.collectAsState()
+    val levelUpEvent by viewModel.levelUpEvent.collectAsState()
     val workoutCelebration by viewModel.workoutCelebration.collectAsState()
     val showLaunchQuestionnaire by viewModel.showLaunchQuestionnaire.collectAsState()
 
@@ -440,6 +527,9 @@ private fun AuthenticatedAppNavigation(
     }
 
     val strings = remember(profile.language) { stringsFor(profile.language) }
+    val activeTemplate = remember(profile.activeTemplateId) {
+        AnimeTemplateCatalog.byId(profile.activeTemplateId)
+    }
     val snackbarHostState = remember { SnackbarHostState() }
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -460,15 +550,18 @@ private fun AuthenticatedAppNavigation(
         CompositionLocalProvider(LocalStrings provides strings) {
             val activeCelebration = workoutCelebration
             val activeLevelUp = levelUpRank
+            val activeLevelUpEvent = levelUpEvent
             if (activeCelebration != null) {
                 WorkoutCelebrationDialog(
                     event = activeCelebration,
                     reducedMotion = profile.reducedMotion,
                     onDismiss = { viewModel.dismissWorkoutCelebration() }
                 )
-            } else if (activeLevelUp != null) {
+            } else if (activeLevelUpEvent != null || activeLevelUp != null) {
                 LevelUpDialog(
-                    newRankName = activeLevelUp,
+                    newRankName = activeLevelUp.orEmpty(),
+                    event = activeLevelUpEvent,
+                    heroPosterRes = activeTemplate.posterRes,
                     reducedMotion = profile.reducedMotion,
                     onDismiss = { viewModel.dismissLevelUp() }
                 )
