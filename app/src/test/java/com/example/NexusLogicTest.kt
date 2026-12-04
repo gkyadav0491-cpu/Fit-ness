@@ -831,4 +831,45 @@ class NexusLogicTest {
         )
         assertTrue("Next reminder trigger must always be in the future", nextTrigger > now)
     }
+
+    @Test
+    fun `rpg sound synthesizer and tactile haptic patterns are valid and escalate by milestone`() {
+        val events = com.example.feedback.RpgFeedbackEvent.entries
+        assertEquals(6, events.size)
+
+        events.forEach { event ->
+            val pcm = com.example.feedback.RpgSoundSynthesizer.synthesize(event)
+            assertTrue("Sound samples for $event must be non-empty", pcm.size > 500)
+            val maxAbs = pcm.maxOf { kotlin.math.abs(it.toInt()) }
+            assertTrue("Sound for $event must be audible (non-silent)", maxAbs > 1000)
+            assertTrue("Sound for $event must avoid harsh clipping", maxAbs <= Short.MAX_VALUE)
+
+            val (timings, amplitudes) = com.example.feedback.RpgFeedbackManager.hapticPatternFor(event)
+            assertEquals("Timings and amplitudes length must match for $event", timings.size, amplitudes.size)
+            assertTrue("Haptic pattern for $event must have non-empty steps", timings.isNotEmpty())
+            assertTrue("All timings must be non-negative for $event", timings.all { it >= 0L })
+            assertTrue("All amplitudes must be in 0..255 for $event", amplitudes.all { it in 0..255 })
+        }
+
+        val tapDur = com.example.feedback.RpgFeedbackManager.hapticPatternFor(
+            com.example.feedback.RpgFeedbackEvent.SUBTLE_TAP
+        ).first.sum()
+        val workoutDur = com.example.feedback.RpgFeedbackManager.hapticPatternFor(
+            com.example.feedback.RpgFeedbackEvent.WORKOUT_COMPLETE
+        ).first.sum()
+        val levelUpDur = com.example.feedback.RpgFeedbackManager.hapticPatternFor(
+            com.example.feedback.RpgFeedbackEvent.LEVEL_UP
+        ).first.sum()
+
+        assertTrue("Workout haptic ($workoutDur ms) should be richer than subtle tap ($tapDur ms)", workoutDur > tapDur)
+        assertTrue("Level-up haptic ($levelUpDur ms) should be richer than workout ($workoutDur ms)", levelUpDur > workoutDur)
+
+        val tapAudioLen = com.example.feedback.RpgSoundSynthesizer.synthesize(
+            com.example.feedback.RpgFeedbackEvent.SUBTLE_TAP
+        ).size
+        val levelUpAudioLen = com.example.feedback.RpgSoundSynthesizer.synthesize(
+            com.example.feedback.RpgFeedbackEvent.LEVEL_UP
+        ).size
+        assertTrue("Level-up fanfare should be longer than subtle tap click", levelUpAudioLen > tapAudioLen * 10)
+    }
 }

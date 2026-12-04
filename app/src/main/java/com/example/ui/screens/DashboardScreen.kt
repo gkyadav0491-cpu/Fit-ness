@@ -63,6 +63,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -73,6 +74,8 @@ import com.example.data.DailyQuestParser
 import com.example.data.Exercise3DCatalog
 import com.example.data.WorkoutAnalyticsEngine
 import com.example.data.computeAchievements
+import com.example.feedback.RpgFeedbackEvent
+import com.example.feedback.RpgFeedbackManager
 import com.example.i18n.LocalStrings
 import com.example.ui.components.AnimeCharacterJourneyCard
 import com.example.ui.components.CategoryPill
@@ -114,6 +117,7 @@ fun DashboardScreen(
     isDesktopMode: Boolean = false,
     onToggleDesktopMode: () -> Unit = {}
 ) {
+    val context = LocalContext.current
     val strings = LocalStrings.current
     val profile by viewModel.profile.collectAsState()
     val sessions by viewModel.sessions.collectAsState()
@@ -472,7 +476,10 @@ fun DashboardScreen(
                         )
                         Spacer(Modifier.height(10.dp))
                         Button(
-                            onClick = { viewModel.generateAiDailyQuests("Mixed") },
+                            onClick = {
+                                RpgFeedbackManager.trigger(context, RpgFeedbackEvent.SUBTLE_TAP)
+                                viewModel.generateAiDailyQuests("Mixed")
+                            },
                             enabled = !aiQuestsLoading,
                             shape = RectangleShape,
                             colors = ButtonDefaults.buttonColors(containerColor = NexusHotRed),
@@ -573,7 +580,10 @@ fun DashboardScreen(
                                                 )
                                             } else {
                                                 Button(
-                                                    onClick = { viewModel.completeTask(quest) },
+                                                    onClick = {
+                                                        RpgFeedbackManager.trigger(context, RpgFeedbackEvent.QUEST_COMPLETE)
+                                                        viewModel.completeTask(quest)
+                                                    },
                                                     shape = RectangleShape,
                                                     colors = ButtonDefaults.buttonColors(containerColor = NexusSage),
                                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),

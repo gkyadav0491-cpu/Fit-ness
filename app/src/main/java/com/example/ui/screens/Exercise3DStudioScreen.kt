@@ -53,6 +53,7 @@ import com.example.data.AnimeCharacterSpec
 import com.example.data.CharacterCatalog
 import com.example.data.Exercise3DCatalog
 import com.example.data.Exercise3DSpec
+import com.example.feedback.RpgFeedbackEvent
 import com.example.ui.components.EditorialSectionHeader
 import com.example.ui.components.Nexus3DModelSource
 import com.example.ui.components.Nexus3DModelViewer
@@ -452,7 +453,8 @@ private fun CharacterStudioInfoColumn(
             fullWidth = true,
             leadingIcon = Icons.Default.CheckCircle,
             shape = RectangleShape,
-            testTag = "studio_select_character_btn"
+            testTag = "studio_select_character_btn",
+            hapticEvent = RpgFeedbackEvent.WORLD_ACTIVATE
         )
     }
 }

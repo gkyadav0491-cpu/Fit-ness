@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -41,6 +42,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.feedback.RpgFeedbackEvent
+import com.example.feedback.RpgFeedbackManager
 import com.example.ui.theme.NexusPalette
 import com.example.ui.theme.NexusTheme
 
@@ -86,8 +89,14 @@ fun NexusButton(
     leadingIcon: ImageVector? = null,
     trailingIcon: ImageVector? = null,
     shape: Shape = RectangleShape,
-    testTag: String? = null
+    testTag: String? = null,
+    hapticEvent: RpgFeedbackEvent? = RpgFeedbackEvent.SUBTLE_TAP
 ) {
+    val context = LocalContext.current
+    val handleClick: () -> Unit = {
+        hapticEvent?.let { RpgFeedbackManager.trigger(context, it) }
+        onClick()
+    }
     val minHeight = when (size) {
         NexusButtonSize.Compact -> 48.dp
         NexusButtonSize.Default -> 50.dp
@@ -176,7 +185,7 @@ fun NexusButton(
             val container = NexusPalette.HotRed
             val content = NexusPalette.OffWhite
             Button(
-                onClick = onClick,
+                onClick = handleClick,
                 modifier = baseModifier,
                 enabled = effectiveEnabled,
                 shape = shape,
@@ -198,7 +207,7 @@ fun NexusButton(
             val container = NexusPalette.DarkLoam
             val content = NexusPalette.Cream
             Button(
-                onClick = onClick,
+                onClick = handleClick,
                 modifier = baseModifier,
                 enabled = effectiveEnabled,
                 shape = shape,
@@ -219,7 +228,7 @@ fun NexusButton(
         NexusButtonVariant.Outlined -> {
             val content = MaterialTheme.colorScheme.onSurface
             OutlinedButton(
-                onClick = onClick,
+                onClick = handleClick,
                 modifier = baseModifier,
                 enabled = effectiveEnabled,
                 shape = shape,
@@ -244,7 +253,7 @@ fun NexusButton(
         NexusButtonVariant.Ghost -> {
             val content = NexusPalette.HotRed
             TextButton(
-                onClick = onClick,
+                onClick = handleClick,
                 modifier = baseModifier,
                 enabled = effectiveEnabled,
                 shape = shape,
@@ -262,7 +271,7 @@ fun NexusButton(
             val container = NexusPalette.Ink
             val content = NexusPalette.Cream
             Button(
-                onClick = onClick,
+                onClick = handleClick,
                 modifier = baseModifier,
                 enabled = effectiveEnabled,
                 shape = shape,

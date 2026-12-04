@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -48,6 +50,8 @@ import com.airbnb.lottie.compose.rememberLottieComposition
 import com.example.R
 import com.example.data.DailyStreakSummary
 import com.example.data.DayStreakCell
+import com.example.feedback.RpgFeedbackEvent
+import com.example.feedback.RpgFeedbackManager
 import com.example.ui.theme.NexusCream
 import com.example.ui.theme.NexusDarkLoam
 import com.example.ui.theme.NexusGold
@@ -84,10 +88,14 @@ fun WorkoutCelebrationDialog(
     reducedMotion: Boolean = false,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
     var replaySeed by remember { mutableIntStateOf(0) }
     val composition by rememberLottieComposition(
         spec = LottieCompositionSpec.RawRes(R.raw.lottie_workout_celebration)
     )
+    LaunchedEffect(Unit) {
+        RpgFeedbackManager.trigger(context, RpgFeedbackEvent.WORKOUT_COMPLETE)
+    }
 
     val templateTheme = NexusTheme.templateTheme
     val animatedStreak by animateIntAsState(
@@ -163,7 +171,10 @@ fun WorkoutCelebrationDialog(
                     // Top-right replay button
                     if (!reducedMotion) {
                         IconButton(
-                            onClick = { replaySeed += 1 },
+                            onClick = {
+                                RpgFeedbackManager.trigger(context, RpgFeedbackEvent.SUBTLE_TAP)
+                                replaySeed += 1
+                            },
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
                                 .padding(4.dp)

@@ -91,8 +91,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material.icons.filled.KeyboardDoubleArrowUp
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Vibration
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.ui.platform.LocalContext
 import com.example.R
 import com.example.data.CharacterCatalog
@@ -101,18 +104,22 @@ import com.example.data.PlayerAvatarCatalog
 import com.example.data.RankSystem
 import com.example.data.TrainingCatalog
 import com.example.data.WorkoutAnalyticsEngine
+import com.example.feedback.RpgFeedbackEvent
+import com.example.feedback.RpgFeedbackManager
 import com.example.notifications.DailyWorkoutReminderManager
 import com.example.i18n.LocalStrings
 import com.example.ui.components.AnimeCharacterJourneyCard
 import com.example.ui.components.BodyMetricsProfileSection
 import com.example.ui.components.DailyStreakBannerCard
 import com.example.ui.components.EditorialSectionHeader
+import com.example.ui.components.LevelUpDialog
 import com.example.ui.components.SafetyCharterNotice
 import com.example.ui.components.UserStatsCard
 import com.example.ui.components.WorkoutAnalyticsSection
 import com.example.ui.theme.NexusGold
 import com.example.ui.theme.NexusHotRed
 import com.example.ui.theme.NexusSage
+import com.example.viewmodel.LevelUpEvent
 import com.example.viewmodel.NexusViewModel
 import com.example.viewmodel.UserStatsUiState
 import com.example.viewmodel.UserStatsViewModel
@@ -632,6 +639,9 @@ fun SettingsScreen(
     val profile by viewModel.profile.collectAsState()
     var showExportDialog by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showLevelUpPreview by remember { mutableStateOf(false) }
+    var soundEffectsEnabled by remember { mutableStateOf(RpgFeedbackManager.isSoundEffectsEnabled(context)) }
+    var hapticsEnabled by remember { mutableStateOf(RpgFeedbackManager.isHapticsEnabled(context)) }
     var reminderConfig by remember { mutableStateOf(DailyWorkoutReminderManager.loadConfig(context)) }
     var reminderStatusNote by remember { mutableStateOf<String?>(null) }
 
@@ -686,6 +696,27 @@ fun SettingsScreen(
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirm = false }) { Text("Cancel") }
             }
+        )
+    }
+
+    if (showLevelUpPreview) {
+        val currentLevel = (profile.totalXp / 250) + 1
+        val previewTemplate = remember(profile.activeTemplateId) {
+            com.example.data.AnimeTemplateCatalog.byId(profile.activeTemplateId)
+        }
+        LevelUpDialog(
+            newRankName = RankSystem.rankForXp(profile.totalXp).name,
+            event = LevelUpEvent(
+                previousLevel = currentLevel,
+                newLevel = currentLevel + 1,
+                xpEarned = 120,
+                totalXp = profile.totalXp,
+                newRankName = RankSystem.rankForXp(profile.totalXp).name,
+                achievementTitle = "Previewing Rising-Arrow Level-Up Animation & Sound FX"
+            ),
+            heroPosterRes = previewTemplate.posterRes,
+            reducedMotion = profile.reducedMotion,
+            onDismiss = { showLevelUpPreview = false }
         )
     }
 
@@ -840,6 +871,96 @@ fun SettingsScreen(
                         },
                         testTag = "settings_reminders_switch"
                     )
+                }
+            }
+        }
+
+        // Sound Effects & Subtle Tactile Haptic Feedback
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                modifier = Modifier.testTag("settings_sensory_feedback_card")
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.VolumeUp,
+                            contentDescription = "Sound Effects and Haptics",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "RPG Sound Effects & Tactile Haptics",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Synthesized musical cues and subtle vibration feedback for workouts, quests, check-ins, and level-ups.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    SettingToggleRow(
+                        title = "Premium RPG Sound Effects",
+                        subtitle = "Chimes, workout victory chords, world aura activation, and ascending level-up arpeggios.",
+                        checked = soundEffectsEnabled,
+                        onCheckedChange = { enabled ->
+                            soundEffectsEnabled = enabled
+                            RpgFeedbackManager.setSoundEffectsEnabled(context, enabled)
+                            if (enabled) {
+                                RpgFeedbackManager.preview(context, RpgFeedbackEvent.QUEST_COMPLETE)
+                            }
+                        },
+                        testTag = "settings_sound_effects_switch"
+                    )
+                    SettingToggleRow(
+                        title = "Subtle Tactile Haptic Feedback",
+                        subtitle = "Refined micro-ticks on buttons and escalating pulses when completing workouts or leveling up.",
+                        checked = hapticsEnabled,
+                        onCheckedChange = { enabled ->
+                            hapticsEnabled = enabled
+                            RpgFeedbackManager.setHapticsEnabled(context, enabled)
+                            if (enabled) {
+                                RpgFeedbackManager.triggerHapticOnly(context, RpgFeedbackEvent.DAILY_CHECK_IN)
+                            }
+                        },
+                        testTag = "settings_haptics_switch"
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                RpgFeedbackManager.preview(context, RpgFeedbackEvent.WORKOUT_COMPLETE)
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("settings_test_workout_fx_btn")
+                        ) {
+                            Icon(Icons.Default.Vibration, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Test Workout FX", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Button(
+                            onClick = { showLevelUpPreview = true },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("settings_preview_level_up_btn")
+                        ) {
+                            Icon(Icons.Default.KeyboardDoubleArrowUp, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Preview Level-Up", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
                 }
             }
         }

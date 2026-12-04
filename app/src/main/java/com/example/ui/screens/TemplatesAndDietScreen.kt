@@ -81,6 +81,7 @@ import com.example.data.DietCatalog
 import com.example.data.DietPlanTemplate
 import com.example.data.Exercise3DCatalog
 import com.example.data.ProtocolExerciseItem
+import com.example.feedback.RpgFeedbackEvent
 import com.example.ui.theme.templateVisualThemeFor
 import com.example.ui.components.CategoryPill
 import com.example.ui.components.EditorialSectionHeader
@@ -541,7 +542,8 @@ private fun RealStudioTemplateCard(
                                 leadingIcon = if (isActive) Icons.Default.CheckCircle else Icons.Default.AutoAwesome,
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.weight(1f),
-                                testTag = "activate_template_${template.id}"
+                                testTag = "activate_template_${template.id}",
+                                hapticEvent = RpgFeedbackEvent.WORLD_ACTIVATE
                             )
                             NexusButton(
                                 text = "Save Routine",
@@ -551,7 +553,8 @@ private fun RealStudioTemplateCard(
                                 leadingIcon = Icons.Default.BookmarkAdd,
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.weight(1f),
-                                testTag = "adopt_template_${template.id}"
+                                testTag = "adopt_template_${template.id}",
+                                hapticEvent = RpgFeedbackEvent.QUEST_COMPLETE
                             )
                         }
                         Row(
@@ -805,7 +808,8 @@ fun TemplateDetailScreen(
                 leadingIcon = if (isProtocolActive) Icons.Default.CheckCircle else Icons.Default.AutoAwesome,
                 fullWidth = true,
                 shape = RoundedCornerShape(12.dp),
-                testTag = "detail_activate_protocol_btn"
+                testTag = "detail_activate_protocol_btn",
+                hapticEvent = RpgFeedbackEvent.WORLD_ACTIVATE
             )
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -816,7 +820,8 @@ fun TemplateDetailScreen(
                     leadingIcon = Icons.Default.BookmarkAdd,
                     shape = RectangleShape,
                     modifier = Modifier.weight(1f),
-                    testTag = "detail_save_routine_btn"
+                    testTag = "detail_save_routine_btn",
+                    hapticEvent = RpgFeedbackEvent.QUEST_COMPLETE
                 )
                 NexusButton(
                     text = "Apply 7-Day Plan",
@@ -825,7 +830,8 @@ fun TemplateDetailScreen(
                     leadingIcon = Icons.Default.CalendarMonth,
                     shape = RectangleShape,
                     modifier = Modifier.weight(1f),
-                    testTag = "detail_apply_planner_btn"
+                    testTag = "detail_apply_planner_btn",
+                    hapticEvent = RpgFeedbackEvent.QUEST_COMPLETE
                 )
             }
         }

@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -72,6 +73,8 @@ import com.example.data.DayStreakCell
 import com.example.data.StreakFlameTier
 import com.example.data.TrainingSessionTemplate
 import com.example.data.UserProfile
+import com.example.feedback.RpgFeedbackEvent
+import com.example.feedback.RpgFeedbackManager
 import com.example.i18n.LocalStrings
 import com.example.ui.theme.NexusCream
 import com.example.ui.theme.NexusDarkLoam
@@ -368,6 +371,7 @@ fun DailyCheckInFlameCard(
     onReplayCelebration: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val strings = LocalStrings.current
     var selectedEnergy by remember(profile.dailyCheckIn) {
         mutableStateOf(profile.dailyCheckIn.ifBlank { "steady" })
@@ -417,6 +421,7 @@ fun DailyCheckInFlameCard(
                         .size(86.dp)
                         .background(NexusDarkLoam)
                         .clickable {
+                            RpgFeedbackManager.trigger(context, RpgFeedbackEvent.DAILY_CHECK_IN)
                             ignitionSeed += 1
                             if (streak.trainedToday) onReplayCelebration()
                         },
@@ -669,6 +674,7 @@ fun DailyCheckInFlameCard(
                         FilterChip(
                             selected = selectedEnergy == key,
                             onClick = {
+                                RpgFeedbackManager.trigger(context, RpgFeedbackEvent.SUBTLE_TAP)
                                 selectedEnergy = key
                                 if (streak.checkedInToday) {
                                     onCheckIn(key)
@@ -684,6 +690,7 @@ fun DailyCheckInFlameCard(
                 if (!streak.checkedInToday) {
                     Button(
                         onClick = {
+                            RpgFeedbackManager.trigger(context, RpgFeedbackEvent.DAILY_CHECK_IN)
                             ignitionSeed += 1
                             onCheckIn(selectedEnergy)
                         },
@@ -739,6 +746,7 @@ fun DailyCheckInFlameCard(
                             }
                             TextButton(
                                 onClick = {
+                                    RpgFeedbackManager.trigger(context, RpgFeedbackEvent.DAILY_CHECK_IN)
                                     ignitionSeed += 1
                                     onReplayCelebration()
                                 },

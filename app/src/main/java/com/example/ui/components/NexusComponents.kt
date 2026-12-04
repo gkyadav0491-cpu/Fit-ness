@@ -1,9 +1,17 @@
 package com.example.ui.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -22,25 +30,33 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.HealthAndSafety
+import androidx.compose.material.icons.filled.KeyboardDoubleArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -49,6 +65,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.RankSystem
+import com.example.feedback.RpgFeedbackEvent
+import com.example.feedback.RpgFeedbackManager
 import com.example.i18n.LocalStrings
 import com.example.ui.theme.NexusGold
 import com.example.ui.theme.NexusHotRed
@@ -57,6 +75,7 @@ import com.example.ui.theme.NexusSage
 import com.example.ui.theme.NexusSky
 import com.example.ui.theme.NexusTheme
 import com.example.viewmodel.LevelUpEvent
+import kotlinx.coroutines.launch
 
 @Composable
 fun EditorialSectionHeader(
@@ -227,8 +246,8 @@ fun categoryAccentColor(category: String): Color = when (category.lowercase()) {
 
 /**
  * Cinematic Bottom-to-Top Level-Up Dialog triggered strictly on genuine XP level or rank progression.
- * Slides smoothly upward from the bottom of the screen with spring physics, themed to the user's
- * active Anime Franchise World, displaying previous -> new level, earned XP, hero emblem, and rank unlock.
+ * Launches smoothly upward from the bottom of the screen with rising glowing arrow trails,
+ * an ascending energy beam, spring physics, and synchronized RPG level-up sound + haptic crescendo.
  */
 @Composable
 fun LevelUpDialog(
@@ -238,10 +257,40 @@ fun LevelUpDialog(
     reducedMotion: Boolean = false,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
     val templateTheme = NexusTheme.templateTheme
     val riseProgress = remember { Animatable(if (reducedMotion) 0f else 1f) }
+    val arrowLaunchProgress = remember { Animatable(if (reducedMotion) 1f else 0f) }
+
+    val infiniteTransition = rememberInfiniteTransition(label = "level_up_arrow_loop")
+    val arrowLoopPhase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1750, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "arrow_loop_phase"
+    )
+    val arrowPulseLift by infiniteTransition.animateFloat(
+        initialValue = 4f,
+        targetValue = -5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 680, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "arrow_pulse_lift"
+    )
+
     LaunchedEffect(Unit) {
+        RpgFeedbackManager.trigger(context, RpgFeedbackEvent.LEVEL_UP)
         if (!reducedMotion) {
+            launch {
+                arrowLaunchProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 920, easing = FastOutSlowInEasing)
+                )
+            }
             riseProgress.animateTo(
                 targetValue = 0f,
                 animationSpec = spring(
@@ -265,15 +314,28 @@ fun LevelUpDialog(
                 .padding(horizontal = 18.dp, vertical = 24.dp),
             contentAlignment = Alignment.BottomCenter
         ) {
+            // Full-screen bottom-to-top rising arrows & energy surge behind the ascending dialog card
+            RisingLevelUpArrowsCanvas(
+                launchProgress = arrowLaunchProgress.value,
+                loopPhase = if (reducedMotion) 0.5f else arrowLoopPhase,
+                primaryAccent = templateTheme.accent,
+                secondaryAccent = templateTheme.tertiaryGlow,
+                goldAccent = NexusGold,
+                reducedMotion = reducedMotion,
+                modifier = Modifier
+                    .matchParentSize()
+                    .testTag("level_up_rising_arrows_canvas")
+            )
+
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
                     .graphicsLayer {
                         val t = riseProgress.value
-                        translationY = t * 420f
-                        alpha = (1f - t * 0.7f).coerceIn(0f, 1f)
-                        scaleX = 0.94f + (1f - t) * 0.06f
-                        scaleY = 0.94f + (1f - t) * 0.06f
+                        translationY = t * 640f
+                        alpha = (1f - t * 0.72f).coerceIn(0f, 1f)
+                        scaleX = 0.92f + (1f - t) * 0.08f
+                        scaleY = 0.92f + (1f - t) * 0.08f
                     }
                     .testTag("level_up_dialog"),
                 shape = RoundedCornerShape(24.dp),
@@ -284,11 +346,11 @@ fun LevelUpDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // Anime World Stage Header with Particle/Energy Aura & Hero Artwork
+                    // Anime World Stage Header with Particle/Energy Aura, Rising Chevrons & Hero Artwork
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(198.dp)
+                            .height(210.dp)
                             .background(
                                 Brush.verticalGradient(
                                     listOf(templateTheme.stageDarkBg, templateTheme.stageMidBg)
@@ -305,7 +367,50 @@ fun LevelUpDialog(
                                 .matchParentSize()
                                 .testTag("level_up_aura_canvas")
                         )
+                        // Subtle rising arrow overlay inside stage header
+                        StageRisingChevronsCanvas(
+                            loopPhase = if (reducedMotion) 0.45f else arrowLoopPhase,
+                            accent = templateTheme.tertiaryGlow,
+                            goldAccent = NexusGold,
+                            modifier = Modifier.matchParentSize()
+                        )
+
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            // Top glowing "LEVEL UP" upward arrow badge
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = NexusGold.copy(alpha = 0.22f),
+                                border = BorderStroke(1.dp, NexusGold.copy(alpha = 0.85f)),
+                                modifier = Modifier.graphicsLayer {
+                                    translationY = if (reducedMotion) 0f else arrowPulseLift * 0.55f
+                                }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.KeyboardDoubleArrowUp,
+                                        contentDescription = "Rising level up arrow",
+                                        tint = NexusGold,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = "LEVEL UP",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Black,
+                                        color = NexusGold
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Default.KeyboardDoubleArrowUp,
+                                        contentDescription = null,
+                                        tint = NexusGold,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(10.dp))
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -387,22 +492,47 @@ fun LevelUpDialog(
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                     )
                                 }
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                    contentDescription = "Leveled up to",
-                                    tint = templateTheme.accent
-                                )
+                                Surface(
+                                    shape = CircleShape,
+                                    color = templateTheme.accent.copy(alpha = 0.16f),
+                                    border = BorderStroke(1.5.dp, templateTheme.accent),
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .graphicsLayer {
+                                            translationY = if (reducedMotion) 0f else arrowPulseLift
+                                        }
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Default.KeyboardDoubleArrowUp,
+                                            contentDescription = "Leveled up arrow",
+                                            tint = templateTheme.accent,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                }
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
                                     color = templateTheme.accent
                                 ) {
-                                    Text(
-                                        text = "LVL ${event.newLevel}",
-                                        style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.Black,
-                                        color = NexusOffWhite,
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                                    )
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.ArrowUpward,
+                                            contentDescription = null,
+                                            tint = NexusGold,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Text(
+                                            text = "LVL ${event.newLevel}",
+                                            style = MaterialTheme.typography.titleLarge,
+                                            fontWeight = FontWeight.Black,
+                                            color = NexusOffWhite
+                                        )
+                                    }
                                 }
                             }
                             Spacer(Modifier.height(10.dp))
@@ -509,6 +639,195 @@ fun LevelUpDialog(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Full-viewport bottom-to-top animated rising arrows & energy surge behind the Level-Up modal.
+ * Sweeps a bold upward arrow beam from bottom to top on entry and continuously launches
+ * glowing upward chevron arrows across staggered vertical lanes.
+ */
+@Composable
+private fun RisingLevelUpArrowsCanvas(
+    launchProgress: Float,
+    loopPhase: Float,
+    primaryAccent: Color,
+    secondaryAccent: Color,
+    goldAccent: Color,
+    reducedMotion: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) return@Canvas
+
+        // 1. Primary bottom-to-top energy surge arrow beam on initial launch
+        if (!reducedMotion && launchProgress < 0.99f) {
+            val beamHeadY = h * (1.05f - launchProgress * 1.18f)
+            val beamTailY = (beamHeadY + h * 0.36f).coerceAtMost(h)
+            val beamAlpha = ((1f - launchProgress) * 0.85f).coerceIn(0f, 0.85f)
+            val cx = w * 0.5f
+
+            drawLine(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        goldAccent.copy(alpha = beamAlpha),
+                        primaryAccent.copy(alpha = beamAlpha * 0.65f),
+                        Color.Transparent
+                    ),
+                    startY = beamHeadY,
+                    endY = beamTailY
+                ),
+                start = Offset(cx, beamHeadY),
+                end = Offset(cx, beamTailY),
+                strokeWidth = 14f,
+                cap = StrokeCap.Round
+            )
+
+            // Large luminous upward spearhead chevron sweeping bottom -> top
+            val headSize = 54f
+            val spearPath = Path().apply {
+                moveTo(cx - headSize, beamHeadY + headSize * 0.82f)
+                lineTo(cx, beamHeadY)
+                lineTo(cx + headSize, beamHeadY + headSize * 0.82f)
+            }
+            drawPath(
+                path = spearPath,
+                color = goldAccent.copy(alpha = beamAlpha),
+                style = Stroke(width = 10f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            )
+            val trailChevron = Path().apply {
+                moveTo(cx - headSize * 0.72f, beamHeadY + headSize * 1.38f)
+                lineTo(cx, beamHeadY + headSize * 0.64f)
+                lineTo(cx + headSize * 0.72f, beamHeadY + headSize * 1.38f)
+            }
+            drawPath(
+                path = trailChevron,
+                color = secondaryAccent.copy(alpha = beamAlpha * 0.8f),
+                style = Stroke(width = 7f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            )
+        }
+
+        // 2. Staggered glowing rising arrows floating smoothly bottom -> top across 7 lanes
+        val lanes = listOf(
+            Triple(0.10f, 0.00f, 1.00f),
+            Triple(0.24f, 0.34f, 0.82f),
+            Triple(0.38f, 0.66f, 0.92f),
+            Triple(0.50f, 0.16f, 1.25f),
+            Triple(0.64f, 0.52f, 0.92f),
+            Triple(0.78f, 0.80f, 0.84f),
+            Triple(0.90f, 0.26f, 1.00f)
+        )
+
+        lanes.forEachIndexed { idx, (xFrac, phaseOffset, scale) ->
+            val t = (loopPhase + phaseOffset) % 1f
+            val cx = w * xFrac
+            // Travel strictly from bottom (1.06 * h) up to top (-0.06 * h)
+            val y = h * (1.06f - t * 1.12f)
+            val fadeIn = (t / 0.18f).coerceIn(0f, 1f)
+            val fadeOut = ((1f - t) / 0.24f).coerceIn(0f, 1f)
+            val alpha = fadeIn * fadeOut * if (idx == 3) 0.72f else 0.52f
+            if (alpha <= 0.01f) return@forEachIndexed
+
+            val arrowColor = when (idx % 3) {
+                0 -> goldAccent
+                1 -> secondaryAccent
+                else -> primaryAccent
+            }
+
+            val chevronW = 24f * scale
+            val chevronH = 19f * scale
+            val shaftLen = 48f * scale
+
+            // Rising trail shaft
+            drawLine(
+                brush = Brush.verticalGradient(
+                    colors = listOf(arrowColor.copy(alpha = alpha), Color.Transparent),
+                    startY = y,
+                    endY = y + shaftLen
+                ),
+                start = Offset(cx, y + 3f),
+                end = Offset(cx, y + shaftLen),
+                strokeWidth = 4.5f * scale,
+                cap = StrokeCap.Round
+            )
+
+            // Primary upward arrow head
+            val headPath = Path().apply {
+                moveTo(cx - chevronW, y + chevronH)
+                lineTo(cx, y)
+                lineTo(cx + chevronW, y + chevronH)
+            }
+            drawPath(
+                path = headPath,
+                color = arrowColor.copy(alpha = alpha),
+                style = Stroke(width = 5f * scale, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            )
+
+            // Secondary trailing chevron directly underneath for unmistakable upward motion
+            val subY = y + chevronH * 0.92f
+            val subPath = Path().apply {
+                moveTo(cx - chevronW * 0.72f, subY + chevronH * 0.72f)
+                lineTo(cx, subY)
+                lineTo(cx + chevronW * 0.72f, subY + chevronH * 0.72f)
+            }
+            drawPath(
+                path = subPath,
+                color = arrowColor.copy(alpha = alpha * 0.6f),
+                style = Stroke(width = 3.5f * scale, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            )
+        }
+    }
+}
+
+/**
+ * Compact rising chevron stream inside the Level-Up hero stage header so upward arrow motion
+ * remains crisp and visible behind the character portrait & 3D rank core.
+ */
+@Composable
+private fun StageRisingChevronsCanvas(
+    loopPhase: Float,
+    accent: Color,
+    goldAccent: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) return@Canvas
+
+        val columns = listOf(0.14f to 0.0f, 0.28f to 0.45f, 0.72f to 0.25f, 0.86f to 0.70f)
+        columns.forEachIndexed { idx, (xFrac, offset) ->
+            val t = (loopPhase + offset) % 1f
+            val cx = w * xFrac
+            val y = h * (1.02f - t * 1.08f)
+            val fade = (t / 0.22f).coerceIn(0f, 1f) * ((1f - t) / 0.25f).coerceIn(0f, 1f)
+            val alpha = fade * 0.55f
+            if (alpha <= 0.01f) return@forEachIndexed
+
+            val color = if (idx % 2 == 0) goldAccent else accent
+            val path = Path().apply {
+                moveTo(cx - 14f, y + 11f)
+                lineTo(cx, y)
+                lineTo(cx + 14f, y + 11f)
+            }
+            drawPath(
+                path = path,
+                color = color.copy(alpha = alpha),
+                style = Stroke(width = 3.2f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            )
+            val path2 = Path().apply {
+                moveTo(cx - 10f, y + 20f)
+                lineTo(cx, y + 11f)
+                lineTo(cx + 10f, y + 20f)
+            }
+            drawPath(
+                path = path2,
+                color = color.copy(alpha = alpha * 0.55f),
+                style = Stroke(width = 2.4f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            )
         }
     }
 }

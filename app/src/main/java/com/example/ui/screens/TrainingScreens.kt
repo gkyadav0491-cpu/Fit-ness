@@ -49,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -56,6 +57,8 @@ import com.example.data.Exercise3DCatalog
 import com.example.data.TrainingCatalog
 import com.example.data.TrainingCategory
 import com.example.data.TrainingSessionTemplate
+import com.example.feedback.RpgFeedbackEvent
+import com.example.feedback.RpgFeedbackManager
 import com.example.i18n.LocalStrings
 import com.example.ui.components.CategoryPill
 import com.example.ui.components.EditorialSectionHeader
@@ -207,6 +210,7 @@ private fun TrainingSessionCard(
     onQuickPlan: () -> Unit,
     onQuickComplete: () -> Unit
 ) {
+    val context = LocalContext.current
     val strings = LocalStrings.current
     Card(
         modifier = Modifier
@@ -255,7 +259,10 @@ private fun TrainingSessionCard(
                     Icon(Icons.Default.CalendarMonth, contentDescription = strings.saveToPlanner, modifier = Modifier.size(16.dp))
                 }
                 OutlinedButton(
-                    onClick = onQuickComplete,
+                    onClick = {
+                        RpgFeedbackManager.trigger(context, RpgFeedbackEvent.SUBTLE_TAP)
+                        onQuickComplete()
+                    },
                     modifier = Modifier.testTag("quick_complete_${session.id}")
                 ) {
                     Icon(Icons.Default.CheckCircle, contentDescription = strings.completeSession, modifier = Modifier.size(16.dp))
@@ -272,6 +279,7 @@ fun SessionDetailScreen(
     onBack: () -> Unit,
     onOpen3DExercise: (String) -> Unit = {}
 ) {
+    val context = LocalContext.current
     val strings = LocalStrings.current
     val profile by viewModel.profile.collectAsState()
     val session = TrainingCatalog.byId(sessionId) ?: TrainingCatalog.sessions.first()
@@ -343,7 +351,10 @@ fun SessionDetailScreen(
                         }
                         Row {
                             Button(
-                                onClick = { timerRunning = !timerRunning },
+                                onClick = {
+                                    RpgFeedbackManager.trigger(context, RpgFeedbackEvent.SUBTLE_TAP)
+                                    timerRunning = !timerRunning
+                                },
                                 modifier = Modifier.testTag("session_timer_toggle")
                             ) {
                                 Icon(
@@ -353,7 +364,13 @@ fun SessionDetailScreen(
                                 Spacer(Modifier.width(4.dp))
                                 Text(if (timerRunning) "Pause" else strings.startSession)
                             }
-                            IconButton(onClick = { timerRunning = false; elapsedSeconds = 0 }) {
+                            IconButton(
+                                onClick = {
+                                    RpgFeedbackManager.trigger(context, RpgFeedbackEvent.SUBTLE_TAP)
+                                    timerRunning = false
+                                    elapsedSeconds = 0
+                                }
+                            ) {
                                 Icon(Icons.Default.Refresh, contentDescription = "Reset timer")
                             }
                         }
@@ -476,6 +493,7 @@ fun SessionDetailScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(
                     onClick = {
+                        RpgFeedbackManager.trigger(context, RpgFeedbackEvent.SUBTLE_TAP)
                         viewModel.completeSession(
                             title = session.title,
                             category = session.category.key,

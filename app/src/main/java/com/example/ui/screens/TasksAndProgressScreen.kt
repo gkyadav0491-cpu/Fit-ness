@@ -58,6 +58,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -65,6 +66,8 @@ import com.example.data.CompletedSession
 import com.example.data.DailyQuestParser
 import com.example.data.RankSystem
 import com.example.data.computeAchievements
+import com.example.feedback.RpgFeedbackEvent
+import com.example.feedback.RpgFeedbackManager
 import com.example.i18n.LocalStrings
 import com.example.ui.components.AnimeCharacterJourneyCard
 import com.example.ui.components.CategoryPill
@@ -87,6 +90,7 @@ fun DailyTasksScreen(
     viewModel: NexusViewModel,
     onOpen3DExercise: (String) -> Unit = {}
 ) {
+    val context = LocalContext.current
     val strings = LocalStrings.current
     val tasks by viewModel.dailyTasks.collectAsState()
     val aiLoading by viewModel.aiTasksLoading.collectAsState()
@@ -248,7 +252,10 @@ fun DailyTasksScreen(
                     }
                     Spacer(Modifier.height(10.dp))
                     Button(
-                        onClick = { viewModel.generateAiDailyQuests(selectedFocus) },
+                        onClick = {
+                            RpgFeedbackManager.trigger(context, RpgFeedbackEvent.SUBTLE_TAP)
+                            viewModel.generateAiDailyQuests(selectedFocus)
+                        },
                         enabled = !aiLoading && rerollingQuestId == null,
                         shape = RectangleShape,
                         colors = ButtonDefaults.buttonColors(containerColor = NexusHotRed),
@@ -415,7 +422,10 @@ fun DailyTasksScreen(
                         ) {
                             if (!done) {
                                 Button(
-                                    onClick = { viewModel.completeTask(task) },
+                                    onClick = {
+                                        RpgFeedbackManager.trigger(context, RpgFeedbackEvent.QUEST_COMPLETE)
+                                        viewModel.completeTask(task)
+                                    },
                                     enabled = !isRerolling,
                                     shape = RectangleShape,
                                     colors = ButtonDefaults.buttonColors(containerColor = NexusSage),
